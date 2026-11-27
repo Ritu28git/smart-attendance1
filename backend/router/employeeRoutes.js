@@ -2,6 +2,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const Attendance = require("../models/Attendance");
 
 const {
   authenticate,
@@ -140,6 +141,54 @@ router.put("/:id", authenticate, branchManagerOnly, async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to update employee details.",
+    });
+  }
+});
+
+
+// ==================== DELETE EMPLOYEE ====================
+
+router.delete("/:id", authenticate, branchManagerOnly, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid employee ID.",
+      });
+    }
+
+    const filter = {
+      _id: req.params.id,
+      role: "employee",
+    };
+
+    // Sub-Admin can only delete employees in their own branch
+    if (req.user.role === "subadmin") {
+      filter.branchId = req.user.branchId;
+    }
+
+    const employee = await User.findOneAndDelete(filter);
+
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found in your assigned branch.",
+      });
+    }
+
+    // Clean up attendance records of deleted employee
+    await Attendance.deleteMany({ employee: employee._id });
+
+    res.status(200).json({
+      success: true,
+      message: "Employee removed successfully.",
+    });
+  } catch (error) {
+    console.error("Delete employee error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to remove employee.",
     });
   }
 });

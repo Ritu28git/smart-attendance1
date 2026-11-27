@@ -28,6 +28,7 @@ import {
   MapPin,
   Eye,
 EyeOff,
+  Trash2,
 } from "lucide-react";
 
 import { API_URL as API, BACKEND_BASE, readResponse } from "./apiConfig";
@@ -294,7 +295,13 @@ export default function AdminDashboard() {
   const enrollmentVideoRef = useRef(null);
   const enrollmentStreamRef = useRef(null);
   const [editingEmployee, setEditingEmployee] = useState(null);
-const [showEditForm, setShowEditForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [attendanceSearch, setAttendanceSearch] = useState("");
+  const [attendanceMonth, setAttendanceMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
   const [liveLocations, setLiveLocations] = useState([]);
   const [locationError, setLocationError] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -422,6 +429,38 @@ const [showEditForm, setShowEditForm] = useState(false);
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  const handleDeleteEmployee = async (employee) => {
+    if (!employee || !employee._id) return;
+    const confirmDelete = window.confirm(
+      `Are you sure you want to remove employee "${employee.name}" (${employee.employeeId || employee.email})?`
+    );
+    if (!confirmDelete) return;
+
+    setDeletingId(employee._id);
+    setError("");
+    setMessage("");
+
+    try {
+      const token = getToken();
+      const response = await fetch(`${API}/employees/${employee._id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await readResponse(response, "Failed to remove employee");
+
+      setEmployees((old) => old.filter((emp) => emp._id !== employee._id));
+      setMessage(data.message || "Employee removed successfully.");
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Failed to remove employee.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   // Load the latest locations shared by employees who are checked in.
   const loadLiveLocations = useCallback(async () => {
@@ -553,6 +592,41 @@ const [showEditForm, setShowEditForm] = useState(false);
       const bt = recordMap.get(String(b._id))?.checkIn;
       return new Date(bt || 0) - new Date(at || 0);
     });
+
+  const filteredAttendanceRecords = useMemo(() => {
+    return records.filter((r) => {
+      if (!r) return false;
+      const empName = typeof r.employee === "object" ? r.employee?.name || "" : "";
+      const empId = typeof r.employee === "object" ? r.employee?.employeeId || "" : "";
+      const dept = typeof r.employee === "object" ? r.employee?.department || "" : "";
+      const dateStr = String(r.date || "").trim();
+
+      // Month filter: e.g. "2026-11"
+      if (attendanceMonth && !dateStr.startsWith(attendanceMonth)) {
+        return false;
+      }
+
+      // Search filter: matches name, employeeId, or department
+      if (attendanceSearch.trim()) {
+        const query = attendanceSearch.toLowerCase().trim();
+        const matchesName = empName.toLowerCase().includes(query);
+        const matchesId = empId.toLowerCase().includes(query);
+        const matchesDept = dept.toLowerCase().includes(query);
+        if (!matchesName && !matchesId && !matchesDept) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [records, attendanceSearch, attendanceMonth]);
+
+  const attendanceSummary = useMemo(() => {
+    const total = filteredAttendanceRecords.length;
+    const presentCount = filteredAttendanceRecords.filter((r) => r.checkIn).length;
+    const completedCount = filteredAttendanceRecords.filter((r) => r.checkOut).length;
+    return { total, presentCount, completedCount };
+  }, [filteredAttendanceRecords]);
 
   function stopEnrollmentCamera() {
     if (enrollmentStreamRef.current) {
@@ -1106,19 +1180,31 @@ async function addEmployee(event) {
                                       </span>
                                      </td>
 
-                                      {/* Edit button */}
-                                   <td className="px-6 py-4">
-                                    <button
-                                     type="button"                
-                                     onClick={() => {
-                                       setEditingEmployee(employee);
-                                       setShowEditForm(true);
-                                      }}
-                                   className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                                 >
-                                Edit
-                              </button>
-                                 </td>
+                                      {/* Action buttons */}
+                                    <td className="px-6 py-4">
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"                
+                                          onClick={() => {
+                                            setEditingEmployee(employee);
+                                            setShowEditForm(true);
+                                          }}
+                                          className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition"
+                                        >
+                                          Edit
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteEmployee(employee)}
+                                          disabled={deletingId === employee._id}
+                                          className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50 transition"
+                                          title="Remove Employee"
+                                        >
+                                          <Trash2 size={13} />
+                                          <span>{deletingId === employee._id ? "Removing..." : "Remove"}</span>
+                                        </button>
+                                      </div>
+                                    </td>
                             
                           </tr>
                         );
@@ -1225,14 +1311,104 @@ async function addEmployee(event) {
             {/* TAB 3: ATTENDANCE LEDGER */}
             {activeTab === "attendance" && (
               <section className="overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 shadow-md shadow-indigo-100/30 backdrop-blur-xs">
-                <div className="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">Complete Company Attendance Log</h2>
-                    <p className="text-xs text-slate-500 mt-1">All employee records stored in MongoDB</p>
+                <div className="p-6 border-b border-slate-100 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">Complete Company Attendance Log</h2>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {attendanceSearch.trim()
+                          ? `Showing attendance for "${attendanceSearch.trim()}" ${attendanceMonth ? `(${attendanceMonth})` : ""}`
+                          : "All employee records stored in MongoDB"}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      {/* Search Employee input */}
+                      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 text-xs shadow-xs focus-within:border-indigo-400 focus-within:bg-white transition">
+                        <Search size={15} />
+                        <input
+                          value={attendanceSearch}
+                          onChange={(e) => setAttendanceSearch(e.target.value)}
+                          placeholder="Search employee (e.g. Ritu)..."
+                          className="w-44 sm:w-56 bg-transparent outline-none text-slate-800"
+                        />
+                        {attendanceSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setAttendanceSearch("")}
+                            className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition"
+                            title="Clear search"
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Month filter input */}
+                      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600 text-xs shadow-xs focus-within:border-indigo-400 focus-within:bg-white transition">
+                        <CalendarDays size={15} className="text-indigo-600" />
+                        <span className="font-semibold text-slate-500">Month:</span>
+                        <input
+                          type="month"
+                          value={attendanceMonth}
+                          onChange={(e) => setAttendanceMonth(e.target.value)}
+                          className="bg-transparent font-medium text-slate-800 outline-none cursor-pointer"
+                        />
+                        {attendanceMonth ? (
+                          <button
+                            type="button"
+                            onClick={() => setAttendanceMonth("")}
+                            className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-300 transition"
+                            title="Show all months"
+                          >
+                            Show All
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const now = new Date();
+                              setAttendanceMonth(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
+                            }}
+                            className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600 hover:bg-indigo-100 transition"
+                            title="Reset to current month"
+                          >
+                            This Month
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-xs font-semibold text-slate-500">
-                    Total Records: <strong>{records.length}</strong>
-                  </span>
+
+                  {/* Summary / Stats banner for filtered view */}
+                  {(attendanceSearch.trim() || attendanceMonth) && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-indigo-50/80 to-purple-50/80 border border-indigo-100 p-3.5 text-xs text-indigo-950">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-semibold text-indigo-900">
+                          {attendanceSearch.trim() ? `Employee: "${attendanceSearch.trim()}"` : "All Employees"}
+                        </span>
+                        <span className="text-indigo-300">|</span>
+                        <span>
+                          Period: <strong>{attendanceMonth || "All Time"}</strong>
+                        </span>
+                        <span className="text-indigo-300">|</span>
+                        <span>
+                          Total Days Logged: <strong>{attendanceSummary.total}</strong>
+                        </span>
+                        <span className="text-indigo-300">|</span>
+                        <span>
+                          Present: <strong className="text-emerald-700">{attendanceSummary.presentCount}</strong>
+                        </span>
+                        <span className="text-indigo-300">|</span>
+                        <span>
+                          Completed: <strong className="text-indigo-700">{attendanceSummary.completedCount}</strong>
+                        </span>
+                      </div>
+                      <span className="text-slate-500 text-[11px]">
+                        Total Database Records: {records.length}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1251,7 +1427,7 @@ async function addEmployee(event) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {records.map((r) => {
+                      {filteredAttendanceRecords.map((r) => {
                         const empName = typeof r.employee === "object" ? r.employee?.name : "Employee";
                         const empId = typeof r.employee === "object" ? r.employee?.employeeId : "—";
                         return (
@@ -1320,10 +1496,12 @@ async function addEmployee(event) {
                           </tr>
                         );
                       })}
-                      {!loading && records.length === 0 && (
+                      {!loading && filteredAttendanceRecords.length === 0 && (
                         <tr>
                           <td colSpan={9} className="px-6 py-10 text-center text-sm text-slate-400">
-                            No attendance records logged yet.
+                            {attendanceSearch || attendanceMonth
+                              ? `No attendance records found for "${attendanceSearch || "selected filters"}" in ${attendanceMonth || "the selected period"}.`
+                              : "No attendance records logged yet."}
                           </td>
                         </tr>
                       )}
@@ -1603,24 +1781,40 @@ onSubmit={async (e) => {
           </label>
         ))}
 
-        <div className="flex justify-end gap-3 sm:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 pt-2">
           <button
             type="button"
             onClick={() => {
+              const empToDelete = editingEmployee;
               setShowEditForm(false);
               setEditingEmployee(null);
-              setError("");
+              handleDeleteEmployee(empToDelete);
             }}
-            className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold"
+            disabled={deletingId === editingEmployee._id}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50 transition"
           >
-            Cancel
+            <Trash2 size={14} />
+            <span>Remove Employee</span>
           </button>
-          <button
-            type="submit"
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white"
-          >
-            Save Changes
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setShowEditForm(false);
+                setEditingEmployee(null);
+                setError("");
+              }}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 transition"
+            >
+              Save Changes
+            </button>
+          </div>
         </div>
       </form>
     </div>
