@@ -62,6 +62,33 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: undefined,
     },
+
+    faceEnrolledAt: {
+      type: Date,
+      default: null,
+    },
+
+    faceHash: {
+      type: String,
+      default: "",
+    },
+
+    lastLocation: {
+      latitude: { type: Number, default: null },
+      longitude: { type: Number, default: null },
+      accuracy: { type: Number, default: null },
+      updatedAt: { type: Date, default: null },
+    },
+
+    passwordResetToken: {
+      type: String,
+      select: false,
+    },
+
+    passwordResetExpires: {
+      type: Date,
+      select: false,
+    },
   },
   { timestamps: true }
 );

@@ -20,7 +20,7 @@ export async function readResponse(
   response,
   fallbackMsg = "Request failed"
 ) {
-  let data = {};
+  let data;
 
   try {
     data = await response.json();

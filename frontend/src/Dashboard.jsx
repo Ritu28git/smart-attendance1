@@ -11,7 +11,6 @@ import {
   History,
   RefreshCw,
   ShieldCheck,
-  UserRound,
   X,
   AlertCircle,
   CheckCircle2,
@@ -28,8 +27,6 @@ import {
   ChevronRight,
   Bell,
   Search,
-  Building,
-  Mail,
   BadgeCheck,
   MapPin,
 } from "lucide-react";
@@ -72,7 +69,7 @@ function getTodayIST() {
 function getAttendanceDateKey(record) {
   if (record?.date) {
     const rawDate = String(record.date);
-    if (/^\\d{4}-\\d{2}-\\d{2}/.test(rawDate)) return rawDate.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) return rawDate.slice(0, 10);
   }
   const value = record?.checkIn || record?.date;
   if (!value) return "";
@@ -250,14 +247,7 @@ export default function Dashboard() {
       }
 
       const todayStr = getTodayIST();
-      const currentToday = list.find(item => {
-        if (!item) return false;
-        // Prefer checkIn date if available, else use stored date field
-        const sourceDate = item.checkIn ? new Date(item.checkIn) : (item.date ? new Date(item.date) : null);
-        if (!sourceDate) return false;
-        const isoDate = sourceDate.toISOString().split('T')[0];
-        return isoDate === todayStr;
-      }) || null;
+      const currentToday = list.find((item) => getAttendanceDateKey(item) === todayStr) || null;
       setTodayRecord(currentToday);
     } catch (err) {
       if (err.message && err.message.toLowerCase().includes("token")) {
@@ -271,7 +261,11 @@ export default function Dashboard() {
   }, [handleLogout]);
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    void loadFaceModels().catch(() => {});
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   // Working & Lunch Timer Engine
@@ -1393,9 +1387,6 @@ const openCamera = useCallback(async (action) => {
                           : attendanceLabel === "Absent"
                           ? "border-red-200 bg-red-50 text-red-700"
                           : "border-slate-100 bg-white text-slate-500";
-                        const eventNames = dayEvents
-                          .map((event) => event.title || event.name || event.eventName || "Event")
-                          .join(", ");
                         const tooltipParts = [
                           attendanceLabel,
                           ...dayEvents.map((event) => `${event.type || "Event"}: ${event.title || event.name || "Untitled"}`),

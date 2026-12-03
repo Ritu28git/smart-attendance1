@@ -460,6 +460,7 @@ router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
       designation:
         typeof designation === "string" ? designation.trim() : "",
       faceDescriptor: hasValidDescriptor ? faceDescriptor : undefined,
+      faceEnrolledAt: hasValidDescriptor ? new Date() : null,
       role: "employee",
       branchId: assignedBranchId,
       isActive: true,

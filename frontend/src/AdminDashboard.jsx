@@ -13,7 +13,6 @@ import {
   X,
   LayoutDashboard,
   CalendarCheck,
-  User,
   Settings,
   LogOut,
   Menu,
@@ -22,7 +21,6 @@ import {
   Bell,
   Building,
   Briefcase,
-  FileSpreadsheet,
   Camera,
   ScanFace,
   MapPin,
@@ -65,10 +63,13 @@ function BranchManagement({ API, employees, onRefresh }) {
   const [error, setError] = useState("");
 
   const token = () => localStorage.getItem("token");
-  const headers = () => ({
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token()}`,
-  });
+  const headers = useCallback(
+    () => ({
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token()}`,
+    }),
+    []
+  );
 
   const loadBranches = useCallback(async () => {
     setLoadingBranches(true);
@@ -82,10 +83,13 @@ function BranchManagement({ API, employees, onRefresh }) {
     } finally {
       setLoadingBranches(false);
     }
-  }, [API]);
+  }, [API, headers]);
 
   useEffect(() => {
-    loadBranches();
+    const timer = setTimeout(() => {
+      void loadBranches();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadBranches]);
 
   async function createBranch(e) {
@@ -271,15 +275,17 @@ function BranchManagement({ API, employees, onRefresh }) {
 }
 
 
+function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const currentUser = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("user") || "null");
-    } catch {
-      return null;
-    }
-  })();
+  const [currentUser] = useState(getStoredUser);
   const isSuperAdmin = currentUser?.role?.toLowerCase() === "admin";
   const [employees, setEmployees] = useState([]);
   const [records, setRecords] = useState([]);
@@ -332,14 +338,51 @@ export default function AdminDashboard() {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
 
-  const addCalendarEvent = (e) => {
+  const addCalendarEvent = async (e) => {
     e.preventDefault();
     if (!eventTitle.trim() || !eventDate) return;
-    setEvents((current) => [...current, { id: `${Date.now()}-${Math.random()}`, title: eventTitle.trim(), type: eventType, date: eventDate }]);
-    setEventTitle("");
-    setEventType("holiday");
-    setEventDate("");
-    setShowEventForm(false);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${API}/events`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          title: eventTitle.trim(),
+          type: eventType,
+          date: eventDate,
+        }),
+      });
+      const data = await readResponse(response, "Failed to save event");
+      if (data.event) {
+        setEvents((current) => [...current, data.event]);
+      }
+      setEventTitle("");
+      setEventType("holiday");
+      setEventDate("");
+      setShowEventForm(false);
+      setMessage("Calendar event saved.");
+    } catch (err) {
+      setError(err.message || "Failed to save event.");
+    }
+  };
+
+  const deleteCalendarEvent = async (eventId) => {
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${API}/events/${eventId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      await readResponse(response, "Failed to delete event");
+      setEvents((current) => current.filter((entry) => (entry._id || entry.id) !== eventId));
+    } catch (err) {
+      setError(err.message || "Failed to delete event.");
+    }
   };
 
   // Live real-time clock
@@ -404,9 +447,10 @@ export default function AdminDashboard() {
 
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [er, ar] = await Promise.all([
+      const [er, ar, evr] = await Promise.all([
         fetch(`${API}/employees`, { headers }),
         fetch(`${API}/attendance/admin`, { headers }),
+        fetch(`${API}/events`, { headers }),
       ]);
 
       if (er.status === 401 || ar.status === 401) {
@@ -419,6 +463,11 @@ export default function AdminDashboard() {
 
       setEmployees(ed.employees || []);
       setRecords(ad.records || []);
+
+      if (evr.ok) {
+        const evd = await evr.json().catch(() => ({}));
+        setEvents(Array.isArray(evd.events) ? evd.events : []);
+      }
     } catch (e) {
       setError(e.message || "Failed to load dashboard data.");
     } finally {
@@ -427,7 +476,10 @@ export default function AdminDashboard() {
   }, [handleLogout]);
 
   useEffect(() => {
-    loadDashboard();
+    const timer = setTimeout(() => {
+      void loadDashboard();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadDashboard]);
 
   const handleDeleteEmployee = async (employee) => {
@@ -492,9 +544,14 @@ export default function AdminDashboard() {
   }, [handleLogout]);
 
   useEffect(() => {
-    loadLiveLocations();
+    const timer = setTimeout(() => {
+      void loadLiveLocations();
+    }, 0);
     const locInterval = setInterval(loadLiveLocations, 10000);
-    return () => clearInterval(locInterval);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(locInterval);
+    };
   }, [loadLiveLocations]);
 
   const today = getToday();
@@ -731,7 +788,7 @@ async function addEmployee(event) {
       body: JSON.stringify(payload),
     });
 
-    const data = await readResponse(response, "Failed to register employee");
+    await readResponse(response, "Failed to register employee");
 
     setMessage(
       "Employee registered successfully. Face descriptor saved to MongoDB."
@@ -1091,16 +1148,16 @@ async function addEmployee(event) {
                       return <div key={dateKey} className={`min-h-16 overflow-hidden rounded-xl border p-1.5 sm:min-h-20 sm:p-2 ${sunday ? "border-red-100 bg-red-50" : "border-slate-100 bg-white"} ${today ? "ring-2 ring-violet-400" : ""}`}>
                         <div className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${sunday ? "bg-red-100 text-red-700" : "text-slate-700"}`}>{day}</div>
                         {sunday && <div className="mt-1 text-[10px] font-semibold text-red-600">Sunday off</div>}
-                        {dayEvents.map((item) => <div key={item.id} title={item.title} className={`mt-1 truncate rounded px-1 py-0.5 text-[10px] font-semibold ${item.type === "holiday" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>{item.title}</div>)}
+                        {dayEvents.map((item) => <div key={item._id || item.id} title={item.title} className={`mt-1 truncate rounded px-1 py-0.5 text-[10px] font-semibold ${item.type === "holiday" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>{item.title}</div>)}
                       </div>;
                     })}
                   </div>
 
                   <div className="mt-5 border-t border-slate-100 pt-4">
                     <h3 className="mb-2 text-sm font-bold text-slate-800">Events this month</h3>
-                    {events.filter((item) => item.date.startsWith(`${calendarDate.getFullYear()}-${String(calendarDate.getMonth()+1).padStart(2,"0")}`)).length === 0 ? <p className="text-xs text-slate-400">No holidays or events added for this month.</p> : <div className="space-y-2">{events.filter((item) => item.date.startsWith(`${calendarDate.getFullYear()}-${String(calendarDate.getMonth()+1).padStart(2,"0")}`)).sort((a,b) => a.date.localeCompare(b.date)).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{item.title}</p><p className="text-xs text-slate-500">{new Date(`${item.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {item.type === "holiday" ? "Holiday" : "Event"}</p></div><button type="button" onClick={() => setEvents((current) => current.filter((entry) => entry.id !== item.id))} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label={`Delete ${item.title}`}><X size={15} /></button></div>)}</div>}
+                    {events.filter((item) => item.date.startsWith(`${calendarDate.getFullYear()}-${String(calendarDate.getMonth()+1).padStart(2,"0")}`)).length === 0 ? <p className="text-xs text-slate-400">No holidays or events added for this month.</p> : <div className="space-y-2">{events.filter((item) => item.date.startsWith(`${calendarDate.getFullYear()}-${String(calendarDate.getMonth()+1).padStart(2,"0")}`)).sort((a,b) => a.date.localeCompare(b.date)).map((item) => <div key={item._id || item.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{item.title}</p><p className="text-xs text-slate-500">{new Date(`${item.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {item.type === "holiday" ? "Holiday" : "Event"}</p></div><button type="button" onClick={() => deleteCalendarEvent(item._id || item.id)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label={`Delete ${item.title}`}><X size={15} /></button></div>)}</div>}
                   </div>
-                  <p className="mt-3 text-[11px] text-slate-400">Note: Events are currently saved in this page's state and will reset if you refresh. Database saving can be added separately.</p>
+                  <p className="mt-3 text-[11px] text-slate-400">Holidays and events are synced with MongoDB and shown on employee calendars.</p>
                 </section>
               </>
             )}
@@ -1211,7 +1268,7 @@ async function addEmployee(event) {
                       })}
                       {!loading && rows.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="px-6 py-10 text-center text-sm text-slate-400">
+                          <td colSpan={7} className="px-6 py-10 text-center text-sm text-slate-400">
                             {search ? "No matching employees found." : "No employees registered yet."}
                           </td>
                         </tr>

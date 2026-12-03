@@ -6,9 +6,13 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 
-// Upload directory
-
-const uploadDir = path.join("/tmp", "attendance-uploads");
+// Upload directory: use /tmp on serverless platforms (read-only filesystem), local uploads/ otherwise
+const isServerless = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const uploadDir = isServerless
+  ? path.join("/tmp", "attendance-uploads")
+  : path.join(__dirname, "..", "uploads");
 
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -441,8 +445,15 @@ async function verifyFace(req, res) {
     const user = await User.findById(req.user._id)
       .select("+faceDescriptor");
 
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        verified: false,
+        message: "Account not found.",
+      });
+    }
+
     const isEnrolled =
-      user &&
       Array.isArray(user.faceDescriptor) &&
       user.faceDescriptor.length === 128 &&
       user.faceDescriptor.some((n) => n !== 0);

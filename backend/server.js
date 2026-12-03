@@ -3,9 +3,11 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const path = require("path");
 const dns = require("dns");
-const eventRoutes = require("./router/eventRouter");
 require("dotenv").config();
+
+const eventRoutes = require("./router/eventRouter");
 const branchRoutes = require("./router/branchRoutes");
+
 // Ensure DNS resolves MongoDB SRV records properly on Windows and varied networks
 try {
   dns.setServers(["8.8.8.8", "1.1.1.1"]);
@@ -13,15 +15,20 @@ try {
   // Ignore if not supported in runtime
 }
 
+const isServerless = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const uploadDir = isServerless
+  ? path.join("/tmp", "attendance-uploads")
+  : path.join(__dirname, "uploads");
+
 const app = express();
-app.use("/api/events", eventRoutes);
 app.use(cors());
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/api/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/api/branches", branchRoutes);
+app.use("/uploads", express.static(uploadDir));
+app.use("/api/uploads", express.static(uploadDir));
 
 let dbConnectionPromise;
 
@@ -55,8 +62,12 @@ const connectDB = async () => {
 
 // Database connection middleware — runs before API routes
 app.use(async (req, res, next) => {
-  // Allow root and test route without waiting for DB
-  if (req.path === "/" || req.path === "/api/auth/test") {
+  // Allow root, health, and test route without waiting for DB
+  if (
+    req.path === "/" ||
+    req.path === "/api/health" ||
+    req.path === "/api/auth/test"
+  ) {
     return next();
   }
 
@@ -91,6 +102,8 @@ const employeeRoutes = require("./router/employeeRoutes");
 app.use("/api/auth", authRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/employees", employeeRoutes);
+app.use("/api/events", eventRoutes);
+app.use("/api/branches", branchRoutes);
 
 app.get("/api/auth/test", (req, res) => {
   res.json({
@@ -124,8 +137,17 @@ if (require.main === module) {
       console.warn("Initial DB connection warning (will retry on incoming request):", err.message);
     });
 
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+  const server = app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} is already in use by another process. Update PORT in backend/.env and VITE_API_URL in frontend/.env.`);
+    } else {
+      console.error("Server startup error:", err.message);
+    }
+    process.exit(1);
   });
 }
 

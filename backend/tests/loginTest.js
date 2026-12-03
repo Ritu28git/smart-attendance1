@@ -28,8 +28,10 @@ const http = require('http');
   });
   console.log('👤 Test admin user created');
 
-  // Import the Express app (server.js exports the app)
-  const app = require('../server');
+  // Import the Express app (server.js exports { app, connectDB })
+  process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret';
+  process.env.MONGO_URI = uri;
+  const { app } = require('../server');
 
   // Start the app on a random available port
   const server = http.createServer(app);
