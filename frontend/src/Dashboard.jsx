@@ -498,7 +498,9 @@ const openCamera = useCallback(async (action) => {
   }, [sendLocation]);
 
   // Keep live location tracking active only while checked in AND within 10:00 AM - 7:00 PM IST.
+  // Also auto-refresh once after 7:00 PM IST so backend auto-checkout at 7:00 PM updates the UI.
   useEffect(() => {
+    let autoCheckoutTriggered = false;
     const syncTracking = () => {
       const isActiveShift = Boolean(todayRecord?.checkIn && !todayRecord?.checkOut);
       if (isActiveShift && isWithinLocationWindowIST()) {
@@ -506,12 +508,23 @@ const openCamera = useCallback(async (action) => {
       } else {
         stopLocationTracking();
       }
+
+      if (isActiveShift && !autoCheckoutTriggered) {
+        const sevenPmToday = new Date(`${getTodayIST()}T19:00:00+05:30`);
+        if (
+          Date.now() >= sevenPmToday.getTime() &&
+          new Date(todayRecord.checkIn) < sevenPmToday
+        ) {
+          autoCheckoutTriggered = true;
+          void loadData();
+        }
+      }
     };
 
     syncTracking();
     const windowCheck = setInterval(syncTracking, 60000);
     return () => clearInterval(windowCheck);
-  }, [todayRecord, startLocationTracking, stopLocationTracking]);
+  }, [todayRecord, startLocationTracking, stopLocationTracking, loadData]);
 
   const captureAndSubmit = async () => {
     // Ignore rapid repeated taps while verification/attendance is processing.

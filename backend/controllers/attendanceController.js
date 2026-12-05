@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const Attendance = require("../models/Attendance");
 const User = require("../models/User");
 const Event = require("../models/Event");
-const { isWithinLocationWindowIST } = require("./locationController");
+const { isWithinLocationWindowIST, getISTParts } = require("./locationController");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -53,6 +53,40 @@ function getToday() {
   }
 
   return `${values.year}-${values.month}-${values.day}`;
+}
+
+// Automatically close open shifts at 7:00 PM IST (19:00) once 7:00 PM IST has passed.
+async function autoCloseExpiredShifts(now = new Date(), employeeId = null) {
+  const { dateStr: todayStr, totalMinutes } = getISTParts(now);
+  const dateFilter = totalMinutes >= 1140 ? { $lte: todayStr } : { $lt: todayStr };
+
+  const query = {
+    checkIn: { $ne: null },
+    checkOut: null,
+    date: dateFilter,
+  };
+  if (employeeId) {
+    query.employee = employeeId;
+  }
+
+  const openRecords = await Attendance.find(query);
+  for (const rec of openRecords) {
+    if (!rec.date || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) continue;
+    const sevenPm = new Date(`${rec.date}T19:00:00+05:30`);
+    if (Number.isNaN(sevenPm.getTime())) continue;
+    if (rec.checkIn >= sevenPm) continue;
+
+    rec.checkOut = sevenPm;
+    rec.status = "checked-out";
+
+    if (rec.lunchStart && !rec.lunchEnd && rec.lunchStart < sevenPm) {
+      rec.lunchEnd = sevenPm;
+      rec.lunchMinutes = Math.round((sevenPm.getTime() - rec.lunchStart.getTime()) / 60000);
+      rec.overBreak = rec.lunchMinutes > 60;
+    }
+
+    await rec.save();
+  }
 }
 
 // ==================== CHECK IN ====================
@@ -195,6 +229,7 @@ async function checkIn(req, res) {
 // ==================== CHECK OUT ====================
 async function checkOut(req, res) {
   try {
+    await autoCloseExpiredShifts(new Date(), req.user._id);
     const todayStr = getToday();
 
     const attendance = await Attendance.findOne({
@@ -268,6 +303,7 @@ async function checkOut(req, res) {
 // ==================== START LUNCH ====================
 async function startLunch(req, res) {
   try {
+    await autoCloseExpiredShifts(new Date(), req.user._id);
     const todayStr = getToday();
 
     const attendance = await Attendance.findOne({
@@ -317,6 +353,7 @@ async function startLunch(req, res) {
 // ==================== END LUNCH ====================
 async function endLunch(req, res) {
   try {
+    await autoCloseExpiredShifts(new Date(), req.user._id);
     const todayStr = getToday();
 
     const attendance = await Attendance.findOne({
@@ -520,6 +557,7 @@ async function verifyFace(req, res) {
 // ==================== EMPLOYEE HISTORY ====================
 async function getHistory(req, res) {
   try {
+    await autoCloseExpiredShifts(new Date(), req.user._id);
     const { startDate, endDate } = req.query;
     const query = { employee: req.user._id };
 
@@ -553,6 +591,7 @@ async function getHistory(req, res) {
 
 async function getAllAttendance(req, res) {
   try {
+    await autoCloseExpiredShifts();
     let attendanceFilter = {};
 
     // Super Admin can view attendance of all branches
@@ -897,6 +936,7 @@ function enumerateDateRange(startDate, endDate) {
 
 async function getPayrollSummary(req, res) {
   try {
+    await autoCloseExpiredShifts();
     const todayStr = getToday();
     const rawMonth =
       typeof req.query.month === "string" && req.query.month.trim()
@@ -1125,4 +1165,5 @@ module.exports = {
   removeLeave,
   markPresent,
   getPayrollSummary,
+  autoCloseExpiredShifts,
 };

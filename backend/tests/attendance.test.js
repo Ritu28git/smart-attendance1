@@ -14,6 +14,7 @@ const { app } = require('../server');
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
 const { isWithinLocationWindowIST } = require('../controllers/locationController');
+const { autoCloseExpiredShifts } = require('../controllers/attendanceController');
 
 function createTempImage() {
   const imgPath = path.join(__dirname, 'temp-image.png');
@@ -212,5 +213,20 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(presentRes.body.attendance.status, 'checked-out');
     assert.ok(presentRes.body.attendance.checkIn);
     assert.ok(presentRes.body.attendance.checkOut);
+  });
+
+  await t.test('Open shift is automatically checked out at 7:00 PM IST', async () => {
+    const openRec = await Attendance.create({
+      employee: registeredEmployeeId,
+      date: '2026-12-01',
+      checkIn: new Date('2026-12-01T10:05:00+05:30'),
+      status: 'checked-in',
+    });
+
+    await autoCloseExpiredShifts(new Date('2026-12-01T19:01:00+05:30'), registeredEmployeeId);
+
+    const updated = await Attendance.findById(openRec._id);
+    assert.equal(updated.status, 'checked-out');
+    assert.equal(updated.checkOut.toISOString(), new Date('2026-12-01T19:00:00+05:30').toISOString());
   });
 });

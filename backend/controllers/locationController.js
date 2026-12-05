@@ -280,4 +280,5 @@ module.exports = {
   updateMyLocation,
   getLiveEmployeeLocations,
   isWithinLocationWindowIST,
+  getISTParts,
 };
