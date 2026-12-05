@@ -88,6 +88,22 @@ function isSundayToday() {
   return dayStr === "Sun";
 }
 
+function isWithinLocationWindowIST(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const values = {};
+  for (const part of parts) values[part.type] = part.value;
+  const hour = Number(values.hour) % 24;
+  const minute = Number(values.minute);
+  const totalMinutes = hour * 60 + minute;
+  // 10:00 AM (600) to 7:00 PM (1140) IST
+  return totalMinutes >= 600 && totalMinutes <= 1140;
+}
+
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Good Morning";
@@ -426,70 +442,76 @@ const openCamera = useCallback(async (action) => {
   };
 }, []);
 
-  const stopLocationTracking = () => {
+  const stopLocationTracking = useCallback(() => {
     if (locationWatchRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(locationWatchRef.current);
       locationWatchRef.current = null;
     }
-  };
+  }, []);
 
-  const sendLocation = async (position) => {
-    try {
-      await readResponse(
-        await fetch(`${API}/attendance/location`, {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-          }),
-        })
-      );
-      setMessage("Location tracking is active.");
-    } catch (err) {
-      console.error("Location update failed:", err);
-      setError(`Location save failed: ${err.message}`);
-    }
-  };
+  const sendLocation = useCallback(
+    async (position) => {
+      if (!isWithinLocationWindowIST()) return;
+      try {
+        await readResponse(
+          await fetch(`${API}/attendance/location`, {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+            }),
+          })
+        );
+      } catch (err) {
+        console.error("Location update failed:", err);
+      }
+    },
+    [authHeaders]
+  );
 
-  const startLocationTracking = () => {
-    if (!navigator.geolocation) {
-      setError("This browser does not support location tracking.");
-      return;
-    }
-    if (!window.isSecureContext) {
-      setError("Location needs a secure connection. Use localhost or HTTPS.");
-      return;
-    }
+  const startLocationTracking = useCallback(() => {
+    if (!isWithinLocationWindowIST()) return;
+    if (!navigator.geolocation || !window.isSecureContext) return;
     if (locationWatchRef.current !== null) return;
 
-    // Ask for a fresh position first; this should trigger the browser permission prompt.
     navigator.geolocation.getCurrentPosition(
-      (position) => { void sendLocation(position); },
-      (err) => {
-        console.error("Location permission/error:", err);
-        const message = err.code === 1
-          ? "Location permission is blocked. Browser site settings mein Location ko Allow karo."
-          : err.code === 2
-          ? "Current location unavailable. Turn on device location services and try again."
-          : "Location request timed out. Check location settings and try again.";
-        setError(message);
+      (position) => {
+        void sendLocation(position);
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+      (err) => {
+        console.warn("Location permission/error:", err.message);
+      },
+      { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 }
     );
 
     locationWatchRef.current = navigator.geolocation.watchPosition(
-      (position) => { void sendLocation(position); },
+      (position) => {
+        void sendLocation(position);
+      },
       (err) => {
-        console.error("Location watch error:", err);
-        if (err.code === 1) {
-          setError("Location permission is blocked. Browser site settings mein Location ko Allow karo.");
-        }
+        console.warn("Location watch error:", err.message);
       },
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
     );
-  };
+  }, [sendLocation]);
+
+  // Keep live location tracking active only while checked in AND within 10:00 AM - 7:00 PM IST.
+  useEffect(() => {
+    const syncTracking = () => {
+      const isActiveShift = Boolean(todayRecord?.checkIn && !todayRecord?.checkOut);
+      if (isActiveShift && isWithinLocationWindowIST()) {
+        startLocationTracking();
+      } else {
+        stopLocationTracking();
+      }
+    };
+
+    syncTracking();
+    const windowCheck = setInterval(syncTracking, 60000);
+    return () => clearInterval(windowCheck);
+  }, [todayRecord, startLocationTracking, stopLocationTracking]);
 
   const captureAndSubmit = async () => {
     // Ignore rapid repeated taps while verification/attendance is processing.
@@ -534,20 +556,25 @@ const openCamera = useCallback(async (action) => {
         throw new Error(verification.message || "Face verification failed.");
       }
 
-      // 4. Capture current GPS coordinates.
+      // 4. Capture current GPS coordinates (with coarse fallback if high-accuracy times out).
       let locCoords = currentCoords;
       if (!locCoords && navigator.geolocation) {
-        locCoords = await new Promise((resolve) => {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => resolve({
-              latitude: pos.coords.latitude,
-              longitude: pos.coords.longitude,
-              accuracy: pos.coords.accuracy,
-            }),
-            () => resolve(null),
-            { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
-          );
-        });
+        const readCoords = (opts) =>
+          new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+              (pos) =>
+                resolve({
+                  latitude: pos.coords.latitude,
+                  longitude: pos.coords.longitude,
+                  accuracy: pos.coords.accuracy,
+                }),
+              () => resolve(null),
+              opts
+            );
+          });
+        locCoords =
+          (await readCoords({ enableHighAccuracy: true, timeout: 5000, maximumAge: 0 })) ||
+          (await readCoords({ enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }));
       }
 
       // 5. Submit the selected attendance action.
@@ -1309,6 +1336,8 @@ const openCamera = useCallback(async (action) => {
                                       ? "bg-amber-100 text-amber-800"
                                       : r.checkIn
                                       ? "bg-emerald-100 text-emerald-800"
+                                      : r.status === "leave"
+                                      ? "bg-blue-100 text-blue-800"
                                       : "bg-slate-100 text-slate-600"
                                   }`}
                                 >
@@ -1318,6 +1347,10 @@ const openCamera = useCallback(async (action) => {
                                     ? "On Lunch"
                                     : r.checkIn
                                     ? "Present"
+                                    : r.status === "leave"
+                                    ? r.leaveType === "paid"
+                                      ? "Paid Leave"
+                                      : "On Leave"
                                     : "Recorded"}
                                 </span>
                               </td>
@@ -1375,8 +1408,13 @@ const openCamera = useCallback(async (action) => {
                         const isToday = dateKey === getTodayIST();
                         const isSunday = new Date(`${dateKey}T12:00:00`).getDay() === 0;
                         const isPastWorkday = dateKey < getTodayIST() && !isSunday;
+                        const isLeave = !record?.checkIn && record?.status === "leave";
                         const attendanceLabel = record?.checkIn
                           ? "Present"
+                          : isLeave
+                          ? record.leaveType === "paid"
+                            ? "Paid Leave"
+                            : "On Leave"
                           : !holiday && isPastWorkday
                           ? "Absent"
                           : "";
@@ -1384,6 +1422,8 @@ const openCamera = useCallback(async (action) => {
                           ? "border-purple-200 bg-purple-50 text-purple-800"
                           : record?.checkIn
                           ? "border-blue-200 bg-blue-50 text-blue-700"
+                          : isLeave
+                          ? "border-amber-200 bg-amber-50 text-amber-800"
                           : attendanceLabel === "Absent"
                           ? "border-red-200 bg-red-50 text-red-700"
                           : "border-slate-100 bg-white text-slate-500";
@@ -1498,6 +1538,8 @@ const openCamera = useCallback(async (action) => {
                                     ? "bg-amber-100 text-amber-800"
                                     : r.checkIn
                                     ? "bg-emerald-100 text-emerald-800"
+                                    : r.status === "leave"
+                                    ? "bg-blue-100 text-blue-800"
                                     : "bg-slate-100 text-slate-600"
                                 }`}
                               >
@@ -1507,6 +1549,10 @@ const openCamera = useCallback(async (action) => {
                                   ? "On Lunch"
                                   : r.checkIn
                                   ? "Present"
+                                  : r.status === "leave"
+                                  ? r.leaveType === "paid"
+                                    ? "Paid Leave"
+                                    : "On Leave"
                                   : "Recorded"}
                               </span>
                             </td>

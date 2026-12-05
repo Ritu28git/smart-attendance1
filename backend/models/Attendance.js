@@ -20,7 +20,10 @@ const attendanceSchema = new mongoose.Schema(
     lunchEnd: { type: Date, default: null },
     lunchMinutes: { type: Number, default: 0 },
     overBreak: { type: Boolean, default: false },
-    status: { type: String, enum: ['present', 'checked-in', 'checked-out'], default: 'present' },
+    status: { type: String, enum: ['present', 'checked-in', 'checked-out', 'leave'], default: 'present' },
+    leaveType: { type: String, enum: ['paid', 'unpaid', ''], default: '' },
+    leaveReason: { type: String, default: '', trim: true },
+    markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     faceHash: { type: String },
     location: {
       latitude: Number,

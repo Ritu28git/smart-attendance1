@@ -2,9 +2,49 @@
 const Attendance = require("../models/Attendance");
 const User = require("../models/User");
 
+function getISTParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const values = {};
+  for (const part of parts) {
+    values[part.type] = part.value;
+  }
+  const hour = Number(values.hour) % 24;
+  const minute = Number(values.minute);
+  return {
+    dateStr: `${values.year}-${values.month}-${values.day}`,
+    hour,
+    minute,
+    totalMinutes: hour * 60 + minute,
+  };
+}
+
+// Location tracking & visibility window: 10:00 AM (600) to 7:00 PM (1140) IST
+function isWithinLocationWindowIST(date = new Date()) {
+  const { totalMinutes } = getISTParts(date);
+  return totalMinutes >= 600 && totalMinutes <= 1140;
+}
+
 // Employee ki live location update karna
 async function updateMyLocation(req, res) {
   try {
+    if (!isWithinLocationWindowIST()) {
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        outsideWindow: true,
+        message: "Live location is only tracked between 10:00 AM and 7:00 PM IST.",
+      });
+    }
+
     const { latitude, longitude, accuracy } = req.body || {};
 
     if (
@@ -23,19 +63,14 @@ async function updateMyLocation(req, res) {
       });
     }
 
-    const today = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-
+    const { dateStr: today } = getISTParts(new Date());
     const now = new Date();
 
     const attendance = await Attendance.findOne({
       employee: req.user._id,
       date: today,
       checkIn: { $ne: null },
+      checkOut: null,
     });
 
     if (attendance) {
@@ -72,15 +107,21 @@ async function updateMyLocation(req, res) {
 }
 
 
-// Admin / Sub-Admin ke liye live employee locations
+// Admin / Sub-Admin ke liye live employee locations (visible 10:00 AM - 7:00 PM IST)
 async function getLiveEmployeeLocations(req, res) {
   try {
-    const today = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
+    if (!isWithinLocationWindowIST()) {
+      return res.status(200).json({
+        success: true,
+        outsideWindow: true,
+        message: "Live location is only visible between 10:00 AM and 7:00 PM IST.",
+        count: 0,
+        employees: [],
+        locations: [],
+      });
+    }
+
+    const { dateStr: today } = getISTParts(new Date());
 
     // Super Admin: all branches
     // Sub-Admin: only assigned branch
@@ -115,9 +156,14 @@ async function getLiveEmployeeLocations(req, res) {
 
     usersWithLocation.forEach((emp) => {
       const location = emp.lastLocation;
+      const updatedToday =
+        location?.updatedAt &&
+        getISTParts(new Date(location.updatedAt)).dateStr === today &&
+        isWithinLocationWindowIST(new Date(location.updatedAt));
 
       if (
         location &&
+        updatedToday &&
         Number.isFinite(location.latitude) &&
         Number.isFinite(location.longitude)
       ) {
@@ -134,13 +180,14 @@ async function getLiveEmployeeLocations(req, res) {
       }
     });
 
-    // Today's attendance status
-    const employeeIds = Array.from(employeeMap.keys());
+    // Today's attendance status (query all matching branch employees checked in today)
+    const branchEmployees = await User.find(employeeFilter).select("_id");
+    const branchEmployeeIds = branchEmployees.map((emp) => emp._id);
 
-    const todayAttendances = employeeIds.length
+    const todayAttendances = branchEmployeeIds.length
       ? await Attendance.find({
           date: today,
-          employee: { $in: employeeIds },
+          employee: { $in: branchEmployeeIds },
           checkIn: { $ne: null },
         })
           .populate(
@@ -156,21 +203,39 @@ async function getLiveEmployeeLocations(req, res) {
       if (!emp) return;
 
       const empIdStr = emp._id.toString();
-      const existing = employeeMap.get(empIdStr);
+      let existing = employeeMap.get(empIdStr);
 
-      if (!existing) return;
-
-      const location =
+      const attLocationInWindow =
         att.location &&
         Number.isFinite(att.location.latitude) &&
-        Number.isFinite(att.location.longitude)
-          ? {
-              latitude: att.location.latitude,
-              longitude: att.location.longitude,
-              accuracy: null,
-              updatedAt: att.checkIn,
-            }
-          : null;
+        Number.isFinite(att.location.longitude) &&
+        att.checkIn &&
+        isWithinLocationWindowIST(new Date(att.checkIn));
+
+      const location = attLocationInWindow
+        ? {
+            latitude: att.location.latitude,
+            longitude: att.location.longitude,
+            accuracy: null,
+            updatedAt: att.checkIn,
+          }
+        : null;
+
+      if (!existing && location) {
+        existing = {
+          _id: emp._id,
+          name: emp.name,
+          employeeId: emp.employeeId,
+          department: emp.department || "",
+          designation: emp.designation || "",
+          branchId: emp.branchId || null,
+          lastLocation: location,
+          status: "active",
+        };
+        employeeMap.set(empIdStr, existing);
+      }
+
+      if (!existing) return;
 
       if (location) {
         const userLocationTime = existing.lastLocation?.updatedAt
@@ -214,4 +279,5 @@ async function getLiveEmployeeLocations(req, res) {
 module.exports = {
   updateMyLocation,
   getLiveEmployeeLocations,
+  isWithinLocationWindowIST,
 };

@@ -15,6 +15,10 @@ const {
   getHistory,
   getAllAttendance,
   verifyFace,
+  markLeave,
+  removeLeave,
+  markPresent,
+  getPayrollSummary,
 } = require("../controllers/attendanceController");
 
 const {
@@ -66,6 +70,34 @@ router.get(
   protect,
   branchManagerOnly,
   getAllAttendance
+);
+
+router.get(
+  "/admin/payroll",
+  protect,
+  branchManagerOnly,
+  getPayrollSummary
+);
+
+router.post(
+  "/admin/leave",
+  protect,
+  branchManagerOnly,
+  markLeave
+);
+
+router.delete(
+  "/admin/leave/:id",
+  protect,
+  branchManagerOnly,
+  removeLeave
+);
+
+router.post(
+  "/admin/present",
+  protect,
+  branchManagerOnly,
+  markPresent
 );
 
 module.exports = router;

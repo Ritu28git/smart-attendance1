@@ -384,6 +384,7 @@ router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
       password,
       department,
       designation,
+      monthlySalary,
       faceDescriptor,
       branchId: requestedBranchId,
     } = req.body || {};
@@ -450,6 +451,18 @@ router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
       });
     }
 
+    const parsedSalary =
+      monthlySalary !== undefined && monthlySalary !== ""
+        ? Number(monthlySalary)
+        : 0;
+
+    if (!Number.isFinite(parsedSalary) || parsedSalary < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Monthly salary must be a valid non-negative number",
+      });
+    }
+
     const employee = await User.create({
       name: name.trim(),
       employeeId: normalizedEmployeeId,
@@ -459,6 +472,7 @@ router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
         typeof department === "string" ? department.trim() : "",
       designation:
         typeof designation === "string" ? designation.trim() : "",
+      monthlySalary: parsedSalary,
       faceDescriptor: hasValidDescriptor ? faceDescriptor : undefined,
       faceEnrolledAt: hasValidDescriptor ? new Date() : null,
       role: "employee",
@@ -475,6 +489,7 @@ router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
         employeeId: employee.employeeId,
         role: employee.role,
         email: employee.email,
+        monthlySalary: employee.monthlySalary,
         branchId: employee.branchId,
       },
     });

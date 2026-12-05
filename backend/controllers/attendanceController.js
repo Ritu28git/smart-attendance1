@@ -1,6 +1,9 @@
 
+const mongoose = require("mongoose");
 const Attendance = require("../models/Attendance");
 const User = require("../models/User");
+const Event = require("../models/Event");
+const { isWithinLocationWindowIST } = require("./locationController");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -104,6 +107,8 @@ async function checkIn(req, res) {
 
     record.checkIn = now;
     record.status = "checked-in";
+    record.leaveType = "";
+    record.leaveReason = "";
 
     const hourIST = Number(
       now.toLocaleString("en-US", {
@@ -141,7 +146,8 @@ async function checkIn(req, res) {
     }
 
     if (
-      typeof latitude === "number" &&     
+      isWithinLocationWindowIST(now) &&
+      typeof latitude === "number" &&
       typeof longitude === "number" &&
       Number.isFinite(latitude) &&
       Number.isFinite(longitude)
@@ -219,7 +225,9 @@ async function checkOut(req, res) {
     }
 
     const { latitude, longitude, accuracy } = req.body || {};
+    const checkOutNow = new Date();
     if (
+      isWithinLocationWindowIST(checkOutNow) &&
       typeof latitude === "number" &&
       typeof longitude === "number" &&
       Number.isFinite(latitude) &&
@@ -231,13 +239,13 @@ async function checkOut(req, res) {
             latitude,
             longitude,
             accuracy: typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null,
-            updatedAt: new Date(),
+            updatedAt: checkOutNow,
           },
         },
       });
     }
 
-    attendance.checkOut = new Date();
+    attendance.checkOut = checkOutNow;
     attendance.status = "checked-out";
 
     await attendance.save();
@@ -604,6 +612,505 @@ async function getAllAttendance(req, res) {
 }
 
 
+// ==================== ADMIN LEAVE & PAYROLL ====================
+
+async function markLeave(req, res) {
+  try {
+    const { employeeId, date, leaveType = "unpaid", leaveReason = "" } = req.body || {};
+
+    if (!mongoose.isValidObjectId(employeeId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid employee ID is required.",
+      });
+    }
+
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid date (YYYY-MM-DD) is required.",
+      });
+    }
+
+    const normalizedLeaveType = leaveType === "paid" ? "paid" : "unpaid";
+    const normalizedDate = date.trim();
+
+    const employeeFilter = { _id: employeeId, role: "employee" };
+    if (req.user.role === "subadmin") {
+      if (!req.user.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: "No branch is assigned to this Sub-Admin.",
+        });
+      }
+      employeeFilter.branchId = req.user.branchId;
+    }
+
+    const employee = await User.findOne(employeeFilter).select("_id name employeeId");
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found in your assigned branch.",
+      });
+    }
+
+    const existing = await Attendance.findOne({
+      employee: employee._id,
+      date: normalizedDate,
+    });
+
+    if (existing && existing.checkIn) {
+      return res.status(400).json({
+        success: false,
+        message: "Employee has already checked in on this date.",
+      });
+    }
+
+    const record =
+      existing ||
+      new Attendance({
+        employee: employee._id,
+        date: normalizedDate,
+      });
+
+    record.status = "leave";
+    record.leaveType = normalizedLeaveType;
+    record.leaveReason = typeof leaveReason === "string" ? leaveReason.trim() : "";
+    record.markedBy = req.user._id;
+    await record.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `${normalizedLeaveType === "paid" ? "Paid" : "Unpaid"} leave marked for ${employee.name} on ${normalizedDate}.`,
+      attendance: record,
+    });
+  } catch (err) {
+    console.error("Mark leave error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to mark leave.",
+    });
+  }
+}
+
+async function removeLeave(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid leave record ID.",
+      });
+    }
+
+    const record = await Attendance.findOne({
+      _id: req.params.id,
+      status: "leave",
+      checkIn: null,
+    });
+
+    if (!record) {
+      return res.status(404).json({
+        success: false,
+        message: "Leave record not found.",
+      });
+    }
+
+    if (req.user.role === "subadmin") {
+      const employee = await User.findOne({
+        _id: record.employee,
+        branchId: req.user.branchId,
+      }).select("_id");
+
+      if (!employee) {
+        return res.status(403).json({
+          success: false,
+          message: "You are not authorized to modify this leave record.",
+        });
+      }
+    }
+
+    await Attendance.deleteOne({ _id: record._id });
+
+    return res.status(200).json({
+      success: true,
+      message: "Leave record removed successfully.",
+    });
+  } catch (err) {
+    console.error("Remove leave error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove leave record.",
+    });
+  }
+}
+
+async function markPresent(req, res) {
+  try {
+    const {
+      employeeId,
+      date,
+      checkInTime = "10:00",
+      checkOutTime = "",
+    } = req.body || {};
+
+    if (!mongoose.isValidObjectId(employeeId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid employee ID is required.",
+      });
+    }
+
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid date (YYYY-MM-DD) is required.",
+      });
+    }
+
+    const normalizedDate = date.trim();
+    const inTime =
+      typeof checkInTime === "string" && /^\d{2}:\d{2}$/.test(checkInTime.trim())
+        ? checkInTime.trim()
+        : "10:00";
+    const outTime =
+      typeof checkOutTime === "string" && /^\d{2}:\d{2}$/.test(checkOutTime.trim())
+        ? checkOutTime.trim()
+        : "";
+
+    const checkInDate = new Date(`${normalizedDate}T${inTime}:00+05:30`);
+    if (Number.isNaN(checkInDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid check-in time.",
+      });
+    }
+
+    let checkOutDate = null;
+    if (outTime) {
+      checkOutDate = new Date(`${normalizedDate}T${outTime}:00+05:30`);
+      if (Number.isNaN(checkOutDate.getTime()) || checkOutDate <= checkInDate) {
+        return res.status(400).json({
+          success: false,
+          message: "Check-out time must be after check-in time.",
+        });
+      }
+    }
+
+    const employeeFilter = { _id: employeeId, role: "employee" };
+    if (req.user.role === "subadmin") {
+      if (!req.user.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: "No branch is assigned to this Sub-Admin.",
+        });
+      }
+      employeeFilter.branchId = req.user.branchId;
+    }
+
+    const employee = await User.findOne(employeeFilter).select("_id name employeeId");
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found in your assigned branch.",
+      });
+    }
+
+    const existing = await Attendance.findOne({
+      employee: employee._id,
+      date: normalizedDate,
+    });
+
+    if (existing && existing.checkIn) {
+      return res.status(400).json({
+        success: false,
+        message: "Employee is already marked present on this date.",
+      });
+    }
+
+    const [inHour, inMinute] = inTime.split(":").map(Number);
+    const isLate = inHour > 10 || (inHour === 10 && inMinute > 0);
+
+    const record =
+      existing ||
+      new Attendance({
+        employee: employee._id,
+        date: normalizedDate,
+      });
+
+    record.checkIn = checkInDate;
+    record.checkOut = checkOutDate;
+    record.status = checkOutDate ? "checked-out" : "checked-in";
+    record.late = isLate;
+    record.leaveType = "";
+    record.leaveReason = "";
+    record.markedBy = req.user._id;
+    await record.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `${employee.name} marked Present on ${normalizedDate}.`,
+      attendance: record,
+    });
+  } catch (err) {
+    console.error("Mark present error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to mark attendance as present.",
+    });
+  }
+}
+
+function getCycleRangeForMonth(monthStr) {
+  const [yearStr, mStr] = monthStr.split("-");
+  const year = Number(yearStr);
+  const monthNumber = Number(mStr); // 1-12
+  const endDate = `${yearStr}-${mStr}-25`;
+  const prevMonth = monthNumber === 1 ? 12 : monthNumber - 1;
+  const prevYear = monthNumber === 1 ? year - 1 : year;
+  const startDate = `${prevYear}-${String(prevMonth).padStart(2, "0")}-25`;
+  return { startDate, endDate };
+}
+
+function getDefaultCycleMonth(todayStr) {
+  const [yStr, mStr, dStr] = todayStr.split("-");
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  if (day > 25) {
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    return `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
+  }
+  return `${yStr}-${mStr}`;
+}
+
+function enumerateDateRange(startDate, endDate) {
+  const dates = [];
+  const cursor = new Date(`${startDate}T12:00:00Z`);
+  const end = new Date(`${endDate}T12:00:00Z`);
+  while (cursor <= end) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+async function getPayrollSummary(req, res) {
+  try {
+    const todayStr = getToday();
+    const rawMonth =
+      typeof req.query.month === "string" && req.query.month.trim()
+        ? req.query.month.trim()
+        : getDefaultCycleMonth(todayStr);
+
+    if (!/^\d{4}-\d{2}$/.test(rawMonth)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid month format. Use YYYY-MM.",
+      });
+    }
+
+    const defaultRange = getCycleRangeForMonth(rawMonth);
+    const startDate =
+      typeof req.query.startDate === "string" && req.query.startDate.trim()
+        ? req.query.startDate.trim()
+        : defaultRange.startDate;
+    const endDate =
+      typeof req.query.endDate === "string" && req.query.endDate.trim()
+        ? req.query.endDate.trim()
+        : defaultRange.endDate;
+
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
+      startDate > endDate
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid salary cycle date range.",
+      });
+    }
+
+    const dateRange = enumerateDateRange(startDate, endDate);
+    if (dateRange.length > 62) {
+      return res.status(400).json({
+        success: false,
+        message: "Salary cycle range cannot exceed 62 days.",
+      });
+    }
+
+    const employeeFilter = { role: "employee" };
+    if (req.user.role === "subadmin") {
+      if (!req.user.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: "No branch is assigned to this Sub-Admin.",
+        });
+      }
+      employeeFilter.branchId = req.user.branchId;
+    } else if (req.user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view payroll.",
+      });
+    }
+
+    const employees = await User.find(employeeFilter)
+      .select("name employeeId department designation monthlySalary branchId")
+      .sort({ name: 1 });
+
+    const employeeIds = employees.map((emp) => emp._id);
+
+    const [holidays, attendanceRecords] = await Promise.all([
+      Event.find({
+        type: "holiday",
+        date: { $gte: startDate, $lte: endDate },
+      }).select("title date"),
+      employeeIds.length
+        ? Attendance.find({
+            employee: { $in: employeeIds },
+            date: { $gte: startDate, $lte: endDate },
+          }).select("employee date checkIn checkOut late status leaveType leaveReason")
+        : [],
+    ]);
+
+    const holidayMap = new Map();
+    holidays.forEach((h) => {
+      if (h.date) holidayMap.set(h.date.slice(0, 10), h.title || "Holiday");
+    });
+
+    const attendanceByEmpDate = new Map();
+    attendanceRecords.forEach((rec) => {
+      const key = `${rec.employee.toString()}_${rec.date}`;
+      attendanceByEmpDate.set(key, rec);
+    });
+
+    // Precompute calendar metadata for the selected salary cycle (e.g. 25th to 25th)
+    const monthDates = [];
+    let totalWorkingDays = 0;
+    let sundayDays = 0;
+    let holidayDays = 0;
+
+    for (const dateKey of dateRange) {
+      const isSunday = new Date(`${dateKey}T12:00:00Z`).getUTCDay() === 0;
+      const holidayTitle = holidayMap.get(dateKey) || null;
+      const isHoliday = Boolean(holidayTitle);
+
+      if (isSunday) sundayDays += 1;
+      else if (isHoliday) holidayDays += 1;
+      else totalWorkingDays += 1;
+
+      monthDates.push({ dateKey, isSunday, isHoliday, holidayTitle });
+    }
+
+    const payroll = employees.map((emp) => {
+      let presentDays = 0;
+      let paidLeaveDays = 0;
+      let unpaidLeaveDays = 0;
+      let absentDays = 0;
+      let lateDays = 0;
+
+      const dailyBreakdown = monthDates.map(({ dateKey, isSunday, isHoliday, holidayTitle }) => {
+        const rec = attendanceByEmpDate.get(`${emp._id.toString()}_${dateKey}`);
+
+        if (rec && rec.checkIn) {
+          presentDays += 1;
+          if (rec.late) lateDays += 1;
+          return {
+            date: dateKey,
+            status: "Present",
+            checkIn: rec.checkIn,
+            checkOut: rec.checkOut,
+            late: Boolean(rec.late),
+            attendanceId: rec._id,
+          };
+        }
+
+        if (rec && rec.status === "leave") {
+          const isPaid = rec.leaveType === "paid";
+          if (isPaid) paidLeaveDays += 1;
+          else unpaidLeaveDays += 1;
+          return {
+            date: dateKey,
+            status: isPaid ? "Paid Leave" : "Unpaid Leave",
+            leaveType: isPaid ? "paid" : "unpaid",
+            leaveReason: rec.leaveReason || "",
+            attendanceId: rec._id,
+          };
+        }
+
+        if (isSunday) {
+          return { date: dateKey, status: "Sunday Off" };
+        }
+
+        if (isHoliday) {
+          return { date: dateKey, status: "Holiday", holidayTitle };
+        }
+
+        if (dateKey < todayStr) {
+          absentDays += 1;
+          return { date: dateKey, status: "Absent" };
+        }
+
+        if (dateKey === todayStr) {
+          return { date: dateKey, status: "Not Checked In" };
+        }
+
+        return { date: dateKey, status: "Upcoming" };
+      });
+
+      const monthlySalary = Number(emp.monthlySalary) || 0;
+      const perDaySalary = totalWorkingDays > 0 ? monthlySalary / totalWorkingDays : 0;
+      const deductibleDays = unpaidLeaveDays + absentDays;
+      const deductionAmount = Math.min(monthlySalary, Math.round(deductibleDays * perDaySalary));
+      const netSalary = Math.max(0, Math.round(monthlySalary - deductionAmount));
+
+      const todayEntry = dailyBreakdown.find((d) => d.date === todayStr);
+
+      return {
+        _id: emp._id,
+        name: emp.name,
+        employeeId: emp.employeeId,
+        department: emp.department || "",
+        designation: emp.designation || "",
+        monthlySalary,
+        perDaySalary: Number(perDaySalary.toFixed(2)),
+        totalWorkingDays,
+        sundayDays,
+        holidayDays,
+        presentDays,
+        paidLeaveDays,
+        unpaidLeaveDays,
+        totalLeaveDays: paidLeaveDays + unpaidLeaveDays,
+        absentDays,
+        lateDays,
+        deductibleDays,
+        deductionAmount,
+        netSalary,
+        todayStatus: todayEntry ? todayEntry.status : presentDays > 0 ? "Present" : "Absent",
+        dailyBreakdown,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      month: rawMonth,
+      startDate,
+      endDate,
+      today: todayStr,
+      totalWorkingDays,
+      payroll,
+    });
+  } catch (err) {
+    console.error("Get payroll summary error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to calculate payroll.",
+    });
+  }
+}
+
+
 module.exports = {
   checkIn,
   checkOut,
@@ -614,4 +1121,8 @@ module.exports = {
   getAllAttendance,
   upload,
   verifyFace,
+  markLeave,
+  removeLeave,
+  markPresent,
+  getPayrollSummary,
 };

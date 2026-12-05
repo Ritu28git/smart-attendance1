@@ -52,6 +52,12 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    monthlySalary: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     isActive: {
       type: Boolean,
       default: true,

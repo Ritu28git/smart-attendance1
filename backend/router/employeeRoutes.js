@@ -26,7 +26,7 @@ router.get("/", authenticate, branchManagerOnly, async (req, res) => {
     }
 
     const employees = await User.find(filter)
-      .select("name employeeId email department designation isActive branchId")
+      .select("name employeeId email department designation monthlySalary isActive branchId")
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -55,6 +55,7 @@ router.put("/:id", authenticate, branchManagerOnly, async (req, res) => {
       email,
       department,
       designation,
+      monthlySalary,
     } = req.body || {};
 
     if (
@@ -120,6 +121,17 @@ router.put("/:id", authenticate, branchManagerOnly, async (req, res) => {
     employee.designation =
       typeof designation === "string" ? designation.trim() : "";
 
+    if (monthlySalary !== undefined && monthlySalary !== "") {
+      const parsedSalary = Number(monthlySalary);
+      if (!Number.isFinite(parsedSalary) || parsedSalary < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Monthly salary must be a valid non-negative number.",
+        });
+      }
+      employee.monthlySalary = parsedSalary;
+    }
+
     await employee.save();
 
     res.status(200).json({
@@ -132,6 +144,7 @@ router.put("/:id", authenticate, branchManagerOnly, async (req, res) => {
         email: employee.email,
         department: employee.department,
         designation: employee.designation,
+        monthlySalary: employee.monthlySalary || 0,
         branchId: employee.branchId,
       },
     });
@@ -141,6 +154,62 @@ router.put("/:id", authenticate, branchManagerOnly, async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to update employee details.",
+    });
+  }
+});
+
+
+// ==================== UPDATE EMPLOYEE SALARY ====================
+
+router.patch("/:id/salary", authenticate, branchManagerOnly, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid employee ID.",
+      });
+    }
+
+    const parsedSalary = Number(req.body?.monthlySalary);
+    if (!Number.isFinite(parsedSalary) || parsedSalary < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Monthly salary must be a valid non-negative number.",
+      });
+    }
+
+    const filter = {
+      _id: req.params.id,
+      role: "employee",
+    };
+
+    if (req.user.role === "subadmin") {
+      filter.branchId = req.user.branchId;
+    }
+
+    const employee = await User.findOneAndUpdate(
+      filter,
+      { $set: { monthlySalary: parsedSalary } },
+      { new: true }
+    ).select("name employeeId email department designation monthlySalary branchId");
+
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found in your assigned branch.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Monthly salary updated successfully.",
+      employee,
+    });
+  } catch (error) {
+    console.error("Update salary error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update employee salary.",
     });
   }
 });

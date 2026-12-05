@@ -25,11 +25,13 @@ import {
   ScanFace,
   MapPin,
   Eye,
-EyeOff,
+  EyeOff,
   Trash2,
+  Wallet,
 } from "lucide-react";
 
 import { API_URL as API, BACKEND_BASE, readResponse } from "./apiConfig";
+import PayrollManagement from "./PayrollManagement.jsx";
 
 const getToken = () => localStorage.getItem("token");
 
@@ -303,12 +305,14 @@ export default function AdminDashboard() {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [markingPresentId, setMarkingPresentId] = useState(null);
   const [attendanceSearch, setAttendanceSearch] = useState("");
   const [attendanceMonth, setAttendanceMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
   const [liveLocations, setLiveLocations] = useState([]);
+  const [liveLocationNotice, setLiveLocationNotice] = useState("");
   const [locationError, setLocationError] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   // Layout & Navigation State
@@ -399,6 +403,7 @@ export default function AdminDashboard() {
     password: "",
     department: "",
     designation: "",
+    monthlySalary: "",
   });
   const [branchOptions, setBranchOptions] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState("");
@@ -514,6 +519,34 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleMarkTodayPresent = async (employee) => {
+    if (!employee || !employee._id) return;
+    setMarkingPresentId(employee._id);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${API}/attendance/admin/present`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          employeeId: employee._id,
+          date: getToday(),
+          checkInTime: "10:00",
+        }),
+      });
+      const data = await readResponse(response, "Failed to mark present");
+      setMessage(data.message || `${employee.name} marked Present for today.`);
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Failed to mark employee present.");
+    } finally {
+      setMarkingPresentId(null);
+    }
+  };
+
   // Load the latest locations shared by employees who are checked in.
   const loadLiveLocations = useCallback(async () => {
     try {
@@ -536,9 +569,11 @@ export default function AdminDashboard() {
 
       const data = await readResponse(response, "Locations load nahi hui");
 
+      setLiveLocationNotice(data.outsideWindow ? data.message || "Live location is only visible between 10:00 AM and 7:00 PM IST." : "");
       setLiveLocations(data.employees || data.locations || data.data || []);
     } catch (e) {
       setLocationError(e.message || "Locations load nahi hui.");
+      setLiveLocationNotice("");
       setLiveLocations([]);
     }
   }, [handleLogout]);
@@ -805,6 +840,7 @@ async function addEmployee(event) {
       password: "",
       department: "",
       designation: "",
+      monthlySalary: "",
     });
     setSelectedBranchId("");
 
@@ -822,6 +858,7 @@ async function addEmployee(event) {
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "employees", label: "Employees", icon: Users },
     { id: "attendance", label: "Attendance", icon: CalendarCheck },
+    { id: "payroll", label: "Payroll", icon: Wallet },
     ...(isSuperAdmin ? [{ id: "branches", label: "Branches", icon: Building }] : []),
   ];
 
@@ -947,7 +984,13 @@ async function addEmployee(event) {
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
-                {activeTab === "branches" ? "Branch Management" : isSuperAdmin ? "Super Admin Dashboard 👋" : "Sub-Admin Dashboard 👋"}
+                {activeTab === "branches"
+                  ? "Branch Management"
+                  : activeTab === "payroll"
+                  ? "Payroll & Attendance Sheet"
+                  : isSuperAdmin
+                  ? "Super Admin Dashboard 👋"
+                  : "Sub-Admin Dashboard 👋"}
               </h1>
               <p className="text-xs text-slate-500">Overview of your office attendance system</p>
             </div>
@@ -1209,17 +1252,24 @@ async function addEmployee(event) {
                     <tbody className="divide-y divide-slate-100">
                       {rows.map((employee) => {
                         const r = recordMap.get(String(employee._id));
-                        const status = !r?.checkIn
+                        const isLeave = !r?.checkIn && r?.status === "leave";
+                        const status = isLeave
+                          ? r.leaveType === "paid"
+                            ? "Paid Leave"
+                            : "Unpaid Leave"
+                          : !r?.checkIn
                           ? "Absent"
                           : r.checkOut
-                          ? "Checked out"
+                          ? "Present (Checked out)"
                           : r.lunchStart && !r.lunchEnd
                           ? "On lunch"
                           : "Present";
-                        const badge = !r?.checkIn
+                        const badge = isLeave
+                          ? "bg-blue-50 text-blue-700 border border-blue-200"
+                          : !r?.checkIn
                           ? "bg-red-50 text-red-600 border border-red-200"
                           : r.checkOut
-                          ? "bg-slate-100 text-slate-600"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : r.lunchStart && !r.lunchEnd
                           ? "bg-amber-50 text-amber-700 border border-amber-200"
                           : "bg-emerald-50 text-emerald-700 border border-emerald-200";
@@ -1240,6 +1290,17 @@ async function addEmployee(event) {
                                       {/* Action buttons */}
                                     <td className="px-6 py-4">
                                       <div className="flex items-center gap-2">
+                                        {!r?.checkIn && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleMarkTodayPresent(employee)}
+                                            disabled={markingPresentId === employee._id}
+                                            className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 transition"
+                                            title="Mark Present for Today"
+                                          >
+                                            {markingPresentId === employee._id ? "Marking..." : "Mark Present"}
+                                          </button>
+                                        )}
                                         <button
                                           type="button"                
                                           onClick={() => {
@@ -1286,7 +1347,7 @@ async function addEmployee(event) {
                   <div>
                     <h2 className="text-lg font-bold text-slate-900">Live Employee Locations</h2>
                     <p className="mt-1 text-xs text-slate-500">
-                      Latest locations shared by checked-in employees
+                      Present live locations shown only between 10:00 AM and 7:00 PM IST
                     </p>
                   </div>
                   <button
@@ -1305,7 +1366,11 @@ async function addEmployee(event) {
                     </p>
                   )}
 
-                  {liveLocations.length === 0 ? (
+                  {liveLocationNotice ? (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                      {liveLocationNotice}
+                    </p>
+                  ) : liveLocations.length === 0 ? (
                     <p className="text-sm text-slate-500">
                       No employee locations available. An employee must check in and allow location access.
                     </p>
@@ -1541,13 +1606,23 @@ async function addEmployee(event) {
                               <span
                                 className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                   r.checkOut
-                                    ? "bg-slate-100 text-slate-700"
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                     : r.checkIn
                                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : r.status === "leave"
+                                    ? "bg-blue-50 text-blue-700 border border-blue-200"
                                     : "bg-slate-100 text-slate-500"
                                 }`}
                               >
-                                {r.checkOut ? "Completed" : r.checkIn ? "Present" : r.status || "—"}
+                                {r.checkOut
+                                  ? "Present (Completed)"
+                                  : r.checkIn
+                                  ? "Present"
+                                  : r.status === "leave"
+                                  ? r.leaveType === "paid"
+                                    ? "Paid Leave"
+                                    : "Unpaid Leave"
+                                  : r.status || "—"}
                               </span>
                             </td>
                           </tr>
@@ -1566,6 +1641,11 @@ async function addEmployee(event) {
                   </table>
                 </div>
               </section>
+            )}
+
+            {/* PAYROLL MANAGEMENT */}
+            {activeTab === "payroll" && (
+              <PayrollManagement API={API} onRefresh={loadDashboard} />
             )}
 
             {/* SUPER ADMIN: BRANCH MANAGEMENT */}
@@ -1603,6 +1683,7 @@ async function addEmployee(event) {
                   <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-5 flex items-center justify-between">
                     <div>
                       <h4 className="font-bold text-sm text-slate-800">Weekly Off Policy</h4>
+
                       <p className="text-xs text-slate-500">Regular employees cannot check in on Sundays</p>
                     </div>
                     <span className="rounded-xl bg-purple-100 px-3 py-1 text-xs font-bold text-purple-800">
@@ -1659,6 +1740,7 @@ async function addEmployee(event) {
                 ["password", "Temporary password (min 12 characters)", "password"],
                 ["department", "Department", "text"],
                 ["designation", "Designation", "text"],
+                ["monthlySalary", "Monthly Salary (₹)", "number"],
               ].map(([name, label, type]) => (
                 <label key={name} className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-slate-700">{label}</span>
@@ -1787,6 +1869,7 @@ onSubmit={async (e) => {
           email: editingEmployee.email,
           department: editingEmployee.department,
           designation: editingEmployee.designation,
+          monthlySalary: editingEmployee.monthlySalary === "" ? 0 : Number(editingEmployee.monthlySalary || 0),
         }),
       }
     );
@@ -1818,6 +1901,7 @@ onSubmit={async (e) => {
           ["email", "Email Address"],
           ["department", "Department"],
           ["designation", "Designation"],
+          ["monthlySalary", "Monthly Salary (₹)"],
         ].map(([field, label]) => (
           <label key={field} className="block">
             <span className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -1825,7 +1909,9 @@ onSubmit={async (e) => {
             </span>
             <input
               name={field}
-              value={editingEmployee[field] || ""}
+              type={field === "monthlySalary" ? "number" : "text"}
+              min={field === "monthlySalary" ? "0" : undefined}
+              value={editingEmployee[field] ?? ""}
               onChange={(e) =>
                 setEditingEmployee((old) => ({
                   ...old,

@@ -13,6 +13,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_tests';
 const { app } = require('../server');
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
+const { isWithinLocationWindowIST } = require('../controllers/locationController');
 
 function createTempImage() {
   const imgPath = path.join(__dirname, 'temp-image.png');
@@ -22,12 +23,15 @@ function createTempImage() {
 }
 
 test('Smart Office Attendance Backend End-to-End', async (t) => {
-  const mongod = await MongoMemoryServer.create();
+  const mongod = await MongoMemoryServer.create({
+    instance: { launchTimeout: 30000 },
+  });
   process.env.MONGO_URI = mongod.getUri();
   await mongoose.connect(process.env.MONGO_URI);
 
   let adminToken;
   let employeeToken;
+  let registeredEmployeeId;
   const descriptor = Array.from({ length: 128 }, (_, i) => Number(((i % 10) * 0.05 + 0.01).toFixed(4)));
   const adminCred = { email: 'admin_test@example.com', password: 'AdminPass123!' };
   const employeeCred = { email: 'emp_test@example.com', password: 'EmployeePass123!' };
@@ -76,6 +80,7 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(res.statusCode, 201);
     assert.equal(res.body.success, true);
     assert.equal(res.body.employee.email, employeeCred.email);
+    registeredEmployeeId = res.body.employee.id;
   });
 
   await t.test('Employee can login and receive token without faceDescriptor leak', async () => {
@@ -99,7 +104,13 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(res.body.verified, true);
   });
 
-  await t.test('Employee can check-in with location consent and update live location', async () => {
+  await t.test('Employee can check-in and live location follows 10:00 AM - 7:00 PM IST window', async () => {
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T09:59:00+05:30')), false);
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T10:00:00+05:30')), true);
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T19:00:00+05:30')), true);
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T19:01:00+05:30')), false);
+
+    const inWindowNow = isWithinLocationWindowIST(new Date());
     const res = await request(app)
       .post('/api/attendance/check-in')
       .set('Authorization', `Bearer ${employeeToken}`)
@@ -107,15 +118,20 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
       .send({ consent: true, latitude: 12.34, longitude: 56.78, accuracy: 15 });
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.success, true);
-    assert.equal(res.body.attendance.location.latitude, 12.34);
-    assert.equal(res.body.attendance.location.longitude, 56.78);
+    assert.ok(res.body.attendance.checkIn);
 
     const locRes = await request(app)
       .get('/api/attendance/admin/live-locations')
       .set('Authorization', `Bearer ${adminToken}`);
     assert.equal(locRes.statusCode, 200);
-    assert.equal(locRes.body.employees.length, 1);
-    assert.equal(locRes.body.employees[0].lastLocation.latitude, 12.34);
+    if (inWindowNow) {
+      assert.equal(res.body.attendance.location.latitude, 12.34);
+      assert.equal(locRes.body.employees.length, 1);
+      assert.equal(locRes.body.employees[0].lastLocation.latitude, 12.34);
+    } else {
+      assert.equal(locRes.body.outsideWindow, true);
+      assert.equal(locRes.body.employees.length, 0);
+    }
   });
 
   await t.test('Employee can upload attendance photo and store face hash', async () => {
@@ -143,5 +159,58 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
       .set('Origin', 'http://localhost:5178');
     assert.equal(listRes.statusCode, 200);
     assert.ok(listRes.body.events.length >= 1);
+  });
+
+  await t.test('Admin can update salary, mark/remove leave, and fetch monthly payroll summary', async () => {
+    const salRes = await request(app)
+      .patch(`/api/employees/${registeredEmployeeId}/salary`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ monthlySalary: 30000 });
+    assert.equal(salRes.statusCode, 200);
+    assert.equal(salRes.body.employee.monthlySalary, 30000);
+
+    // Verify 25-to-25 salary cycle (2027-02-25 to 2027-03-25 for month=2027-03)
+    const paidRes = await request(app)
+      .post('/api/attendance/admin/leave')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ employeeId: registeredEmployeeId, date: '2027-02-26', leaveType: 'paid', leaveReason: 'Medical' });
+    assert.equal(paidRes.statusCode, 200);
+    assert.equal(paidRes.body.attendance.status, 'leave');
+    assert.equal(paidRes.body.attendance.leaveType, 'paid');
+
+    const unpaidRes = await request(app)
+      .post('/api/attendance/admin/leave')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ employeeId: registeredEmployeeId, date: '2027-03-02', leaveType: 'unpaid', leaveReason: 'Personal' });
+    assert.equal(unpaidRes.statusCode, 200);
+    assert.equal(unpaidRes.body.attendance.leaveType, 'unpaid');
+
+    const payrollRes = await request(app)
+      .get('/api/attendance/admin/payroll?month=2027-03')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(payrollRes.statusCode, 200);
+    assert.equal(payrollRes.body.startDate, '2027-02-25');
+    assert.equal(payrollRes.body.endDate, '2027-03-25');
+    assert.equal(payrollRes.body.payroll.length, 1);
+    const empPay = payrollRes.body.payroll[0];
+    assert.equal(empPay.monthlySalary, 30000);
+    assert.equal(empPay.paidLeaveDays, 1);
+    assert.equal(empPay.unpaidLeaveDays, 1);
+    assert.ok(empPay.deductionAmount > 0);
+    assert.equal(empPay.netSalary, 30000 - empPay.deductionAmount);
+
+    const delRes = await request(app)
+      .delete(`/api/attendance/admin/leave/${unpaidRes.body.attendance._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(delRes.statusCode, 200);
+
+    const presentRes = await request(app)
+      .post('/api/attendance/admin/present')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ employeeId: registeredEmployeeId, date: '2027-03-03', checkInTime: '10:00', checkOutTime: '19:00' });
+    assert.equal(presentRes.statusCode, 200);
+    assert.equal(presentRes.body.attendance.status, 'checked-out');
+    assert.ok(presentRes.body.attendance.checkIn);
+    assert.ok(presentRes.body.attendance.checkOut);
   });
 });
