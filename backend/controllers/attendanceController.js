@@ -897,7 +897,7 @@ function getCycleRangeForMonth(monthStr) {
   const endDate = `${yearStr}-${mStr}-25`;
   const prevMonth = monthNumber === 1 ? 12 : monthNumber - 1;
   const prevYear = monthNumber === 1 ? year - 1 : year;
-  const startDate = `${prevYear}-${String(prevMonth).padStart(2, "0")}-25`;
+  const startDate = `${prevYear}-${String(prevMonth).padStart(2, "0")}-26`;
   return { startDate, endDate };
 }
 

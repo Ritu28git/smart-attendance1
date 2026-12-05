@@ -69,7 +69,7 @@ function getCycleRangeForMonth(monthStr) {
   const endDate = `${yearStr}-${mStr}-25`;
   const prevMonth = monthNumber === 1 ? 12 : monthNumber - 1;
   const prevYear = monthNumber === 1 ? year - 1 : year;
-  const startDate = `${prevYear}-${String(prevMonth).padStart(2, "0")}-25`;
+  const startDate = `${prevYear}-${String(prevMonth).padStart(2, "0")}-26`;
   return { startDate, endDate };
 }
 
@@ -368,7 +368,7 @@ export default function PayrollManagement({ API, onRefresh }) {
       <section className="overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 shadow-md shadow-indigo-100/30">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-6">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Salary Cycle Payroll & Presence (25 to 25)</h2>
+            <h2 className="text-lg font-bold text-slate-900">Salary Cycle Payroll & Presence (26 to 25)</h2>
             <p className="mt-1 text-xs text-slate-500">
               Cycle: <strong>{formatShortDate(startDate)} – {formatShortDate(endDate)}</strong> • Sundays & holidays excluded ({totalWorkingDays} working days).
             </p>
@@ -385,7 +385,7 @@ export default function PayrollManagement({ API, onRefresh }) {
               />
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" title="Salary cycle month (25th prev month to 25th)">
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" title="Salary cycle month (26th prev month to 25th)">
               <CalendarDays size={15} className="text-indigo-600" />
               <span className="font-semibold text-slate-500">Cycle:</span>
               <input

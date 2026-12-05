@@ -170,7 +170,7 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(salRes.statusCode, 200);
     assert.equal(salRes.body.employee.monthlySalary, 30000);
 
-    // Verify 25-to-25 salary cycle (2027-02-25 to 2027-03-25 for month=2027-03)
+    // Verify 26-to-25 salary cycle (2027-02-26 to 2027-03-25 for month=2027-03)
     const paidRes = await request(app)
       .post('/api/attendance/admin/leave')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -190,9 +190,9 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
       .get('/api/attendance/admin/payroll?month=2027-03')
       .set('Authorization', `Bearer ${adminToken}`);
     assert.equal(payrollRes.statusCode, 200);
-    assert.equal(payrollRes.body.startDate, '2027-02-25');
+    assert.equal(payrollRes.body.startDate, '2027-02-26');
     assert.equal(payrollRes.body.endDate, '2027-03-25');
-    assert.equal(payrollRes.body.totalCycleDays, 29);
+    assert.equal(payrollRes.body.totalCycleDays, 28);
     assert.equal(payrollRes.body.payroll.length, 1);
     const empPay = payrollRes.body.payroll[0];
     assert.equal(empPay.monthlySalary, 30000);
