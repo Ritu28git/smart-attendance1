@@ -1259,8 +1259,6 @@ async function addEmployee(event) {
                             : "Unpaid Leave"
                           : !r?.checkIn
                           ? "Absent"
-                          : r.checkOut
-                          ? "Present (Checked out)"
                           : r.lunchStart && !r.lunchEnd
                           ? "On lunch"
                           : "Present";
@@ -1268,8 +1266,6 @@ async function addEmployee(event) {
                           ? "bg-blue-50 text-blue-700 border border-blue-200"
                           : !r?.checkIn
                           ? "bg-red-50 text-red-600 border border-red-200"
-                          : r.checkOut
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : r.lunchStart && !r.lunchEnd
                           ? "bg-amber-50 text-amber-700 border border-amber-200"
                           : "bg-emerald-50 text-emerald-700 border border-emerald-200";
@@ -1605,18 +1601,14 @@ async function addEmployee(event) {
                             <td className="px-6 py-4">
                               <span
                                 className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                  r.checkOut
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    : r.checkIn
+                                  r.checkIn
                                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                     : r.status === "leave"
                                     ? "bg-blue-50 text-blue-700 border border-blue-200"
                                     : "bg-slate-100 text-slate-500"
                                 }`}
                               >
-                                {r.checkOut
-                                  ? "Present (Completed)"
-                                  : r.checkIn
+                                {r.checkIn
                                   ? "Present"
                                   : r.status === "leave"
                                   ? r.leaveType === "paid"

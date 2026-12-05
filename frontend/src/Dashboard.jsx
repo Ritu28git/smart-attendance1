@@ -1301,7 +1301,6 @@ const openCamera = useCallback(async (action) => {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {records.slice(0, 5).map((r) => {
-                          const isRecordCompleted = Boolean(r.checkOut);
                           return (
                             <tr key={r._id || `${r.date}-${r.checkIn}`} className="hover:bg-slate-50/80 transition">
                               <td className="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{r.date || "—"}</td>
@@ -1330,9 +1329,7 @@ const openCamera = useCallback(async (action) => {
                               <td className="whitespace-nowrap px-6 py-4">
                                 <span
                                   className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                    isRecordCompleted
-                                      ? "bg-slate-100 text-slate-700"
-                                      : r.lunchStart && !r.lunchEnd
+                                    r.lunchStart && !r.lunchEnd
                                       ? "bg-amber-100 text-amber-800"
                                       : r.checkIn
                                       ? "bg-emerald-100 text-emerald-800"
@@ -1341,9 +1338,7 @@ const openCamera = useCallback(async (action) => {
                                       : "bg-slate-100 text-slate-600"
                                   }`}
                                 >
-                                  {isRecordCompleted
-                                    ? "Completed"
-                                    : r.lunchStart && !r.lunchEnd
+                                  {r.lunchStart && !r.lunchEnd
                                     ? "On Lunch"
                                     : r.checkIn
                                     ? "Present"
@@ -1503,7 +1498,6 @@ const openCamera = useCallback(async (action) => {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {filteredRecords.map((r) => {
-                        const isCompleted = Boolean(r.checkOut);
                         return (
                           <tr key={r._id || `${r.date}-${r.checkIn}`} className="hover:bg-slate-50/80 transition">
                             <td className="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{r.date || "—"}</td>
@@ -1532,9 +1526,7 @@ const openCamera = useCallback(async (action) => {
                             <td className="whitespace-nowrap px-6 py-4">
                               <span
                                 className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                  isCompleted
-                                    ? "bg-slate-100 text-slate-700"
-                                    : r.lunchStart && !r.lunchEnd
+                                  r.lunchStart && !r.lunchEnd
                                     ? "bg-amber-100 text-amber-800"
                                     : r.checkIn
                                     ? "bg-emerald-100 text-emerald-800"
@@ -1543,9 +1535,7 @@ const openCamera = useCallback(async (action) => {
                                     : "bg-slate-100 text-slate-600"
                                 }`}
                               >
-                                {isCompleted
-                                  ? "Completed"
-                                  : r.lunchStart && !r.lunchEnd
+                                {r.lunchStart && !r.lunchEnd
                                   ? "On Lunch"
                                   : r.checkIn
                                   ? "Present"
