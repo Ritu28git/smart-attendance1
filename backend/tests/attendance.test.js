@@ -192,6 +192,7 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(payrollRes.statusCode, 200);
     assert.equal(payrollRes.body.startDate, '2027-02-25');
     assert.equal(payrollRes.body.endDate, '2027-03-25');
+    assert.equal(payrollRes.body.totalCycleDays, 29);
     assert.equal(payrollRes.body.payroll.length, 1);
     const empPay = payrollRes.body.payroll[0];
     assert.equal(empPay.monthlySalary, 30000);
@@ -228,5 +229,31 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     const updated = await Attendance.findById(openRec._id);
     assert.equal(updated.status, 'checked-out');
     assert.equal(updated.checkOut.toISOString(), new Date('2026-12-01T19:00:00+05:30').toISOString());
+  });
+
+  await t.test('Late grace period is 10:15 AM IST (10:15 on-time, 10:16 late)', async () => {
+    const onTimeRes = await request(app)
+      .post('/api/attendance/admin/present')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ employeeId: registeredEmployeeId, date: '2027-03-04', checkInTime: '10:15', checkOutTime: '19:00' });
+    assert.equal(onTimeRes.statusCode, 200);
+    assert.equal(onTimeRes.body.attendance.late, false);
+
+    const lateRes = await request(app)
+      .post('/api/attendance/admin/present')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ employeeId: registeredEmployeeId, date: '2027-03-05', checkInTime: '10:16', checkOutTime: '19:00' });
+    assert.equal(lateRes.statusCode, 200);
+    assert.equal(lateRes.body.attendance.late, true);
+
+    const payrollRes = await request(app)
+      .get('/api/attendance/admin/payroll?month=2027-03')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(payrollRes.statusCode, 200);
+    const empPay = payrollRes.body.payroll[0];
+    const dayOnTime = empPay.dailyBreakdown.find((d) => d.date === '2027-03-04');
+    const dayLate = empPay.dailyBreakdown.find((d) => d.date === '2027-03-05');
+    assert.equal(dayOnTime?.late, false);
+    assert.equal(dayLate?.late, true);
   });
 });

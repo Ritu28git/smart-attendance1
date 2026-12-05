@@ -55,6 +55,15 @@ function getToday() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+const LATE_THRESHOLD_MINUTES_IST = 10 * 60 + 15; // 10:15 AM IST grace period
+
+function isLateCheckInIST(value) {
+  if (!value) return false;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  return getISTParts(date).totalMinutes > LATE_THRESHOLD_MINUTES_IST;
+}
+
 // Automatically close open shifts at 7:00 PM IST (19:00) once 7:00 PM IST has passed.
 async function autoCloseExpiredShifts(now = new Date(), employeeId = null) {
   const { dateStr: todayStr, totalMinutes } = getISTParts(now);
@@ -144,24 +153,7 @@ async function checkIn(req, res) {
     record.leaveType = "";
     record.leaveReason = "";
 
-    const hourIST = Number(
-      now.toLocaleString("en-US", {
-        timeZone: "Asia/Kolkata",
-        hour12: false,
-        hour: "numeric",
-      })
-    );
-
-    const minuteIST = Number(
-      now.toLocaleString("en-US", {
-        timeZone: "Asia/Kolkata",
-        hour12: false,
-        minute: "numeric",
-      })
-    );
-
-    record.late =
-      hourIST > 10 || (hourIST === 10 && minuteIST > 0);
+    record.late = isLateCheckInIST(now);
 
     const { latitude, longitude, accuracy, consent, photo } = req.body || {};
 
@@ -204,7 +196,7 @@ async function checkIn(req, res) {
     return res.status(200).json({
       success: true,
       message: record.late
-        ? "Checked in successfully (Late arrival)."
+        ? "Checked in successfully (Late Coming)."
         : "Checked in successfully.",
       attendance: record,
     });
@@ -866,8 +858,7 @@ async function markPresent(req, res) {
       });
     }
 
-    const [inHour, inMinute] = inTime.split(":").map(Number);
-    const isLate = inHour > 10 || (inHour === 10 && inMinute > 0);
+    const isLate = isLateCheckInIST(checkInDate);
 
     const record =
       existing ||
@@ -1054,14 +1045,15 @@ async function getPayrollSummary(req, res) {
         const rec = attendanceByEmpDate.get(`${emp._id.toString()}_${dateKey}`);
 
         if (rec && rec.checkIn) {
+          const isLate = isLateCheckInIST(rec.checkIn);
           presentDays += 1;
-          if (rec.late) lateDays += 1;
+          if (isLate) lateDays += 1;
           return {
             date: dateKey,
             status: "Present",
             checkIn: rec.checkIn,
             checkOut: rec.checkOut,
-            late: Boolean(rec.late),
+            late: isLate,
             attendanceId: rec._id,
           };
         }
@@ -1139,6 +1131,7 @@ async function getPayrollSummary(req, res) {
       endDate,
       today: todayStr,
       totalWorkingDays,
+      totalCycleDays: dateRange.length,
       payroll,
     });
   } catch (err) {

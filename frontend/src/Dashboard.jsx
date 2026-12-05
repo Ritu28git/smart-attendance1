@@ -31,7 +31,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-import { API_URL as API } from "./apiConfig";
+import { API_URL as API, isLateArrivalIST } from "./apiConfig";
 function getToken() {
   return localStorage.getItem("token");
 }
@@ -1087,9 +1087,9 @@ const openCamera = useCallback(async (action) => {
                           <span className="h-2 w-2 rounded-full bg-emerald-400" />
                           {attendanceState.label}
                         </span>
-                        {todayRecord?.late && (
+                        {isLateArrivalIST(todayRecord?.checkIn) && (
                           <span className="rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-bold text-slate-900">
-                            Late Arrival (After 10:00 AM)
+                            Late Coming (After 10:15 AM)
                           </span>
                         )}
                       </div>
@@ -1190,7 +1190,11 @@ const openCamera = useCallback(async (action) => {
                     <div className="mt-3">
                       <p className="text-2xl font-bold text-slate-900">{formatTime(todayRecord?.checkIn)}</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        {todayRecord?.checkIn ? (todayRecord?.late ? "Marked Late (After 10 AM)" : "On-time arrival") : "Waiting for check-in"}
+                        {todayRecord?.checkIn
+                          ? isLateArrivalIST(todayRecord.checkIn)
+                            ? "Late Coming (After 10:15 AM)"
+                            : "On-time arrival"
+                          : "Waiting for check-in"}
                       </p>
                     </div>
                   </div>
@@ -1320,9 +1324,9 @@ const openCamera = useCallback(async (action) => {
                               <td className="whitespace-nowrap px-6 py-4 text-slate-600">
                                 <div className="flex items-center gap-1.5">
                                   <span>{formatTime(r.checkIn)}</span>
-                                  {r.late && (
+                                  {isLateArrivalIST(r.checkIn) && (
                                     <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                                      LATE
+                                      Late Coming
                                     </span>
                                   )}
                                 </div>
@@ -1517,9 +1521,9 @@ const openCamera = useCallback(async (action) => {
                             <td className="whitespace-nowrap px-6 py-4 text-slate-600">
                               <div className="flex items-center gap-1.5">
                                 <span>{formatTime(r.checkIn)}</span>
-                                {r.late && (
+                                {isLateArrivalIST(r.checkIn) && (
                                   <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                                    LATE
+                                    Late Coming
                                   </span>
                                 )}
                               </div>

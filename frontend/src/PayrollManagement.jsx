@@ -12,7 +12,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { readResponse } from "./apiConfig";
+import { isLateArrivalIST, readResponse } from "./apiConfig";
 
 function formatINR(amount) {
   const value = Number(amount) || 0;
@@ -33,6 +33,14 @@ function formatTime(value) {
         minute: "2-digit",
         hour12: true,
       });
+}
+
+function countCycleDays(start, end) {
+  if (!start || !end) return 0;
+  const s = new Date(`${start}T00:00:00Z`);
+  const e = new Date(`${end}T00:00:00Z`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return 0;
+  return Math.round((e - s) / 86400000) + 1;
 }
 
 function getDefaultCycleMonth() {
@@ -99,6 +107,7 @@ export default function PayrollManagement({ API, onRefresh }) {
   const [search, setSearch] = useState("");
   const [payroll, setPayroll] = useState([]);
   const [totalWorkingDays, setTotalWorkingDays] = useState(0);
+  const [totalCycleDays, setTotalCycleDays] = useState(0);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -136,6 +145,7 @@ export default function PayrollManagement({ API, onRefresh }) {
       const list = Array.isArray(data.payroll) ? data.payroll : [];
       setPayroll(list);
       setTotalWorkingDays(data.totalWorkingDays || 0);
+      setTotalCycleDays(data.totalCycleDays || countCycleDays(startDate, endDate));
       setSalaryDrafts(
         list.reduce((acc, item) => {
           acc[item._id] = String(item.monthlySalary ?? 0);
@@ -329,10 +339,14 @@ export default function PayrollManagement({ API, onRefresh }) {
           <div className="mb-4 inline-flex rounded-2xl bg-blue-50 p-3 text-blue-600">
             <UserCheck size={22} />
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Present Days</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Working Days</p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-2xl font-black text-slate-900">{loading ? "—" : totals.present}</h2>
-            <span className="text-xs text-slate-500">Logged check-ins</span>
+            <h2 className="text-2xl font-black text-slate-900">
+              {loading ? "—" : `${totalWorkingDays} Days`}
+            </h2>
+            <span className="text-xs text-slate-500">
+              Out of {totalCycleDays || countCycleDays(startDate, endDate)} days
+            </span>
           </div>
         </div>
 
@@ -664,11 +678,20 @@ export default function PayrollManagement({ API, onRefresh }) {
                           </span>
                         </td>
                         <td className="px-4 py-2.5 text-slate-600">
-                          {day.status === "Present"
-                            ? `In: ${formatTime(day.checkIn)} • Out: ${formatTime(day.checkOut)}${day.late ? " (Late)" : ""}`
-                            : isLeave
-                            ? day.leaveReason || "Marked by Admin"
-                            : day.holidayTitle || "—"}
+                          {day.status === "Present" ? (
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              <span>{`In: ${formatTime(day.checkIn)} • Out: ${formatTime(day.checkOut)}`}</span>
+                              {isLateArrivalIST(day.checkIn) && (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Late Coming
+                                </span>
+                              )}
+                            </span>
+                          ) : isLeave ? (
+                            day.leaveReason || "Marked by Admin"
+                          ) : (
+                            day.holidayTitle || "—"
+                          )}
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">

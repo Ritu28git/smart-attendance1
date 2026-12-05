@@ -36,3 +36,23 @@ export async function readResponse(
 
   return data;
 }
+
+// Late Coming threshold: strictly after 10:15 AM IST
+export function isLateArrivalIST(checkIn) {
+  if (!checkIn) return false;
+  const date = new Date(checkIn);
+  if (Number.isNaN(date.getTime())) return false;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    hour12: false,
+    hour: "numeric",
+    minute: "numeric",
+  }).formatToParts(date);
+  const values = {};
+  for (const part of parts) {
+    values[part.type] = part.value;
+  }
+  const hour = Number(values.hour) % 24;
+  const minute = Number(values.minute) || 0;
+  return hour * 60 + minute > 10 * 60 + 15;
+}
