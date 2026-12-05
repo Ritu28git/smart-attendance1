@@ -424,13 +424,12 @@ export default function PayrollManagement({ API, onRefresh }) {
             <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-4 font-semibold">Employee</th>
-                <th className="px-5 py-4 font-semibold">Today / Latest Status</th>
+                <th className="px-5 py-4 font-semibold">Attendance & Leave</th>
                 <th className="px-5 py-4 font-semibold">Present</th>
                 <th className="px-5 py-4 font-semibold">Leave (Paid/Unpaid)</th>
                 <th className="px-5 py-4 font-semibold">Absent</th>
                 <th className="px-5 py-4 font-semibold">Monthly Salary (₹)</th>
                 <th className="px-5 py-4 font-semibold">Net Payable</th>
-                <th className="px-5 py-4 font-semibold">Attendance & Leave</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -446,9 +445,17 @@ export default function PayrollManagement({ API, onRefresh }) {
                       </p>
                     </td>
                     <td className="px-5 py-4">
-                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusPillClass(emp.todayStatus)}`}>
-                        {emp.todayStatus}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const todayIso = new Date().toISOString().slice(0, 10);
+                          setSelectedEmpId(emp._id);
+                          setLeaveDate(todayIso >= startDate && todayIso <= endDate ? todayIso : startDate);
+                        }}
+                        className="rounded-xl bg-purple-50 px-3 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100 transition"
+                      >
+                        Presence & Leave
+                      </button>
                     </td>
                     <td className="px-5 py-4">
                       <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
@@ -500,25 +507,12 @@ export default function PayrollManagement({ API, onRefresh }) {
                         </p>
                       )}
                     </td>
-                    <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const todayIso = new Date().toISOString().slice(0, 10);
-                          setSelectedEmpId(emp._id);
-                          setLeaveDate(todayIso >= startDate && todayIso <= endDate ? todayIso : startDate);
-                        }}
-                        className="rounded-xl bg-purple-50 px-3 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100 transition"
-                      >
-                        Presence & Leave
-                      </button>
-                    </td>
                   </tr>
                 );
               })}
               {!loading && filteredPayroll.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-sm text-slate-400">
+                  <td colSpan={7} className="px-6 py-10 text-center text-sm text-slate-400">
                     {search ? "No matching employees found." : "No employees registered yet."}
                   </td>
                 </tr>
