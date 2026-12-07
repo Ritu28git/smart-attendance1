@@ -311,6 +311,7 @@ export default function AdminDashboard() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
   const [liveLocations, setLiveLocations] = useState([]);
+  const [liveLocationsFetchedAt, setLiveLocationsFetchedAt] = useState(0);
   const [liveLocationNotice, setLiveLocationNotice] = useState("");
   const [locationError, setLocationError] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -542,6 +543,7 @@ export default function AdminDashboard() {
 
       setLiveLocationNotice(data.outsideWindow ? data.message || "Live location turns off after 7:00 PM IST." : "");
       setLiveLocations(data.employees || data.locations || data.data || []);
+      setLiveLocationsFetchedAt(Date.now());
     } catch (e) {
       setLocationError(e.message || "Locations load nahi hui.");
       setLiveLocationNotice("");
@@ -1359,9 +1361,26 @@ async function addEmployee(event) {
                                   {loc.accuracy != null ? `${Math.round(loc.accuracy)} m` : "—"}
                                 </td>
                                 <td className="p-3">
-                                  {loc.updatedAt || loc.timestamp
-                                    ? new Date(loc.updatedAt || loc.timestamp).toLocaleString("en-IN")
-                                    : "—"}
+                                  {loc.updatedAt || loc.timestamp ? (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span>{new Date(loc.updatedAt || loc.timestamp).toLocaleString("en-IN")}</span>
+                                      {(() => {
+                                        const ts = new Date(loc.updatedAt || loc.timestamp).getTime();
+                                        const isFresh = liveLocationsFetchedAt > 0 && liveLocationsFetchedAt - ts < 120000;
+                                        return (
+                                          <span
+                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                              isFresh
+                                                ? "bg-emerald-100 text-emerald-700"
+                                                : "bg-slate-100 text-slate-600"
+                                            }`}
+                                          >
+                                            {isFresh ? "Live Now" : "Last Known"}
+                                          </span>
+                                        );
+                                      })()}
+                                    </div>
+                                  ) : "—"}
                                 </td>
                                 <td className="p-3">
                                   {lat != null && lng != null ? (

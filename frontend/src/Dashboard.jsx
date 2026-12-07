@@ -173,6 +173,7 @@ export default function Dashboard() {
   const currentCoordsRef = useRef(null);
   const [currentCoords, setCurrentCoords] = useState(null);
   const [locationStatus, setLocationStatus] = useState("idle");
+  const [lastLocationSentAt, setLastLocationSentAt] = useState(null);
   // Testing Mode Toggle (persisted in localStorage so refreshes don't reset testing mode)
   const [simulateWorkday, setSimulateWorkday] = useState(() => {
     return localStorage.getItem("simulateWorkday") === "true";
@@ -479,6 +480,8 @@ const openCamera = useCallback(async (action) => {
             }),
           })
         );
+        setLocationStatus("ready");
+        setLastLocationSentAt(new Date());
       } catch (err) {
         console.error("Location update failed:", err);
       }
@@ -496,6 +499,7 @@ const openCamera = useCallback(async (action) => {
       };
       currentCoordsRef.current = coords;
       setCurrentCoords(coords);
+      setLocationStatus("ready");
       void sendLocation(position);
     };
     navigator.geolocation.getCurrentPosition(
@@ -505,6 +509,7 @@ const openCamera = useCallback(async (action) => {
           handleSuccess,
           (err) => {
             console.warn("Location permission/error:", err.message);
+            setLocationStatus(err.code === 1 ? "denied" : "error");
           },
           { enableHighAccuracy: false, maximumAge: 15000, timeout: 10000 }
         );
@@ -1157,6 +1162,27 @@ const openCamera = useCallback(async (action) => {
                           <span className="rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-bold text-slate-900">
                             Late Coming (After 10:15 AM)
                           </span>
+                        )}
+                        {checkedIn && !checkedOut && isWithinLocationWindowIST() && (
+                          <button
+                            type="button"
+                            onClick={pushFreshPosition}
+                            title="Click to send your current live location now"
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold backdrop-blur-md transition ${
+                              locationStatus === "denied" || locationStatus === "error"
+                                ? "border-red-300 bg-red-500/80 text-white hover:bg-red-500"
+                                : "border-white/30 bg-white/15 text-white hover:bg-white/25"
+                            }`}
+                          >
+                            <MapPin size={12} />
+                            {locationStatus === "denied"
+                              ? "Location Blocked — Allow GPS"
+                              : locationStatus === "error"
+                              ? "GPS Unavailable — Retry"
+                              : lastLocationSentAt
+                              ? `Live GPS Active (${formatTime(lastLocationSentAt)})`
+                              : "Sharing Live GPS..."}
+                          </button>
                         )}
                       </div>
                       <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-3xl">
