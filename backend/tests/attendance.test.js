@@ -130,6 +130,26 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
       assert.equal(res.body.attendance.location.latitude, 12.34);
       assert.equal(locRes.body.employees.length, 1);
       assert.equal(locRes.body.employees[0].lastLocation.latitude, 12.34);
+
+      const updateRes = await request(app)
+        .post('/api/attendance/location')
+        .set('Authorization', `Bearer ${employeeToken}`)
+        .send({ latitude: 22.75, longitude: 75.91, accuracy: 5 });
+      assert.equal(updateRes.statusCode, 200);
+
+      const updatedLocRes = await request(app)
+        .get('/api/attendance/admin/live-locations')
+        .set('Authorization', `Bearer ${adminToken}`);
+      assert.equal(updatedLocRes.statusCode, 200);
+      assert.equal(updatedLocRes.body.employees[0].lastLocation.latitude, 22.75);
+      assert.equal(updatedLocRes.body.employees[0].lastLocation.longitude, 75.91);
+
+      const allRes = await request(app)
+        .get('/api/attendance/admin')
+        .set('Authorization', `Bearer ${adminToken}`);
+      assert.equal(allRes.statusCode, 200);
+      assert.equal(allRes.body.records[0].location.latitude, 22.75);
+      assert.equal(allRes.body.records[0].location.longitude, 75.91);
     } else {
       assert.equal(locRes.body.outsideWindow, true);
       assert.equal(locRes.body.employees.length, 0);

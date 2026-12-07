@@ -622,14 +622,36 @@ async function getAllAttendance(req, res) {
     const records = await Attendance.find(attendanceFilter)
       .populate(
         "employee",
-        "name employeeId department designation role branchId"
+        "name employeeId department designation role branchId lastLocation"
       )
       .sort({ date: -1, createdAt: -1 });
 
+    const todayStr = getToday();
+    const showPresentLocation = isWithinLocationWindowIST();
+    const serializedRecords = records.map((rec) => {
+      const obj = rec.toObject();
+      const empLoc = obj.employee?.lastLocation;
+      if (
+        showPresentLocation &&
+        obj.date === todayStr &&
+        empLoc &&
+        Number.isFinite(empLoc.latitude) &&
+        Number.isFinite(empLoc.longitude) &&
+        empLoc.updatedAt &&
+        getISTParts(new Date(empLoc.updatedAt)).dateStr === todayStr
+      ) {
+        obj.location = {
+          latitude: empLoc.latitude,
+          longitude: empLoc.longitude,
+        };
+      }
+      return obj;
+    });
+
     return res.status(200).json({
       success: true,
-      count: records.length,
-      records,
+      count: serializedRecords.length,
+      records: serializedRecords,
     });
 
   } catch (err) {

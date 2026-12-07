@@ -486,29 +486,36 @@ const openCamera = useCallback(async (action) => {
     [authHeaders]
   );
 
+  const pushFreshPosition = useCallback(() => {
+    if (!isWithinLocationWindowIST() || !navigator.geolocation) return;
+    const handleSuccess = (position) => {
+      const coords = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+      };
+      currentCoordsRef.current = coords;
+      setCurrentCoords(coords);
+      void sendLocation(position);
+    };
+    navigator.geolocation.getCurrentPosition(
+      handleSuccess,
+      () => {
+        navigator.geolocation.getCurrentPosition(
+          handleSuccess,
+          (err) => {
+            console.warn("Location permission/error:", err.message);
+          },
+          { enableHighAccuracy: false, maximumAge: 15000, timeout: 10000 }
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+  }, [sendLocation]);
+
   const startLocationTracking = useCallback(() => {
     if (!isWithinLocationWindowIST()) return;
     if (!navigator.geolocation) return;
-
-    const pushFreshPosition = () => {
-      if (!isWithinLocationWindowIST()) return;
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const coords = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-          };
-          currentCoordsRef.current = coords;
-          setCurrentCoords(coords);
-          void sendLocation(position);
-        },
-        (err) => {
-          console.warn("Location permission/error:", err.message);
-        },
-        { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 }
-      );
-    };
 
     if (locationWatchRef.current === null) {
       pushFreshPosition();
@@ -526,14 +533,14 @@ const openCamera = useCallback(async (action) => {
         (err) => {
           console.warn("Location watch error:", err.message);
         },
-        { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
       );
     }
 
     if (locationIntervalRef.current === null) {
-      locationIntervalRef.current = setInterval(pushFreshPosition, 30000);
+      locationIntervalRef.current = setInterval(pushFreshPosition, 15000);
     }
-  }, [sendLocation]);
+  }, [pushFreshPosition, sendLocation]);
 
   // Keep live location tracking active while checked in today, turning off at 7:00 PM IST.
   // Also auto-refresh once after 7:00 PM IST so backend auto-checkout at 7:00 PM updates the UI.
@@ -559,10 +566,27 @@ const openCamera = useCallback(async (action) => {
       }
     };
 
+    const handleVisibilityOrFocus = () => {
+      if (
+        document.visibilityState === "visible" &&
+        todayRecord?.checkIn &&
+        !todayRecord?.checkOut &&
+        isWithinLocationWindowIST()
+      ) {
+        pushFreshPosition();
+      }
+    };
+
     syncTracking();
     const windowCheck = setInterval(syncTracking, 60000);
-    return () => clearInterval(windowCheck);
-  }, [todayRecord, startLocationTracking, stopLocationTracking, loadData]);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      clearInterval(windowCheck);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, [todayRecord, pushFreshPosition, startLocationTracking, stopLocationTracking, loadData]);
 
   const captureAndSubmit = async () => {
     // Ignore rapid repeated taps while verification/attendance is processing.

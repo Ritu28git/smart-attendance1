@@ -553,7 +553,7 @@ export default function AdminDashboard() {
     const timer = setTimeout(() => {
       void loadLiveLocations();
     }, 0);
-    const locInterval = setInterval(loadLiveLocations, 10000);
+    const locInterval = setInterval(loadLiveLocations, 5000);
     return () => {
       clearTimeout(timer);
       clearInterval(locInterval);
@@ -1303,7 +1303,7 @@ async function addEmployee(event) {
                   <div>
                     <h2 className="text-lg font-bold text-slate-900">Live Employee Locations</h2>
                     <p className="mt-1 text-xs text-slate-500">
-                      Present live locations shown until 7:00 PM IST
+                      Showing current live location until 7:00 PM IST
                     </p>
                   </div>
                   <button
@@ -1542,21 +1542,29 @@ async function addEmployee(event) {
                             </td>
                             <td className="px-6 py-4 text-slate-600">{formatTime(r.checkOut)}</td>
                             <td className="px-6 py-4">
-                              {r.location &&
-                              typeof r.location.latitude === "number" &&
-                              typeof r.location.longitude === "number" ? (
-                                <a
-                                  href={`https://www.google.com/maps?q=${r.location.latitude},${r.location.longitude}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-                                >
-                                  <MapPin size={12} className="text-indigo-600" />
-                                  <span>View Map</span>
-                                </a>
-                              ) : (
-                                <span className="text-xs text-slate-400">—</span>
-                              )}
+                              {(() => {
+                                const empMongoId = typeof r.employee === "object" ? r.employee?._id : r.employee;
+                                const liveEntry =
+                                  r.date === today && !liveLocationNotice
+                                    ? liveLocations.find((item) => String(item._id) === String(empMongoId))
+                                    : null;
+                                const presentLoc = liveEntry?.lastLocation || r.location;
+                                return presentLoc &&
+                                  typeof presentLoc.latitude === "number" &&
+                                  typeof presentLoc.longitude === "number" ? (
+                                  <a
+                                    href={`https://www.google.com/maps?q=${presentLoc.latitude},${presentLoc.longitude}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                                  >
+                                    <MapPin size={12} className="text-indigo-600" />
+                                    <span>View Map</span>
+                                  </a>
+                                ) : (
+                                  <span className="text-xs text-slate-400">—</span>
+                                );
+                              })()}
                             </td>
                             <td className="px-6 py-4">
                               <span
