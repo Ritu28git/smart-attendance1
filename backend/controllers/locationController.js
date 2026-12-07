@@ -27,10 +27,10 @@ function getISTParts(date = new Date()) {
   };
 }
 
-// Location tracking & visibility window: 10:00 AM (600) to 7:00 PM (1140) IST
+// Location tracking & visibility window: active whenever checked in today, turns off at 7:00 PM (1140) IST
 function isWithinLocationWindowIST(date = new Date()) {
   const { totalMinutes } = getISTParts(date);
-  return totalMinutes >= 600 && totalMinutes <= 1140;
+  return totalMinutes < 1140;
 }
 
 // Employee ki live location update karna
@@ -41,7 +41,7 @@ async function updateMyLocation(req, res) {
         success: true,
         skipped: true,
         outsideWindow: true,
-        message: "Live location is only tracked between 10:00 AM and 7:00 PM IST.",
+        message: "Live location turns off after 7:00 PM IST.",
       });
     }
 
@@ -107,14 +107,14 @@ async function updateMyLocation(req, res) {
 }
 
 
-// Admin / Sub-Admin ke liye live employee locations (visible 10:00 AM - 7:00 PM IST)
+// Admin / Sub-Admin ke liye live employee locations (visible anytime after attendance until 7:00 PM IST)
 async function getLiveEmployeeLocations(req, res) {
   try {
     if (!isWithinLocationWindowIST()) {
       return res.status(200).json({
         success: true,
         outsideWindow: true,
-        message: "Live location is only visible between 10:00 AM and 7:00 PM IST.",
+        message: "Live location turns off after 7:00 PM IST.",
         count: 0,
         employees: [],
         locations: [],

@@ -305,7 +305,6 @@ export default function AdminDashboard() {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const [markingPresentId, setMarkingPresentId] = useState(null);
   const [attendanceSearch, setAttendanceSearch] = useState("");
   const [attendanceMonth, setAttendanceMonth] = useState(() => {
     const now = new Date();
@@ -519,34 +518,6 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleMarkTodayPresent = async (employee) => {
-    if (!employee || !employee._id) return;
-    setMarkingPresentId(employee._id);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch(`${API}/attendance/admin/present`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${getToken()}`,
-        },
-        body: JSON.stringify({
-          employeeId: employee._id,
-          date: getToday(),
-          checkInTime: "10:00",
-        }),
-      });
-      const data = await readResponse(response, "Failed to mark present");
-      setMessage(data.message || `${employee.name} marked Present for today.`);
-      await loadDashboard();
-    } catch (err) {
-      setError(err.message || "Failed to mark employee present.");
-    } finally {
-      setMarkingPresentId(null);
-    }
-  };
-
   // Load the latest locations shared by employees who are checked in.
   const loadLiveLocations = useCallback(async () => {
     try {
@@ -569,7 +540,7 @@ export default function AdminDashboard() {
 
       const data = await readResponse(response, "Locations load nahi hui");
 
-      setLiveLocationNotice(data.outsideWindow ? data.message || "Live location is only visible between 10:00 AM and 7:00 PM IST." : "");
+      setLiveLocationNotice(data.outsideWindow ? data.message || "Live location turns off after 7:00 PM IST." : "");
       setLiveLocations(data.employees || data.locations || data.data || []);
     } catch (e) {
       setLocationError(e.message || "Locations load nahi hui.");
@@ -1286,17 +1257,6 @@ async function addEmployee(event) {
                                       {/* Action buttons */}
                                     <td className="px-6 py-4">
                                       <div className="flex items-center gap-2">
-                                        {!r?.checkIn && (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleMarkTodayPresent(employee)}
-                                            disabled={markingPresentId === employee._id}
-                                            className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 transition"
-                                            title="Mark Present for Today"
-                                          >
-                                            {markingPresentId === employee._id ? "Marking..." : "Mark Present"}
-                                          </button>
-                                        )}
                                         <button
                                           type="button"                
                                           onClick={() => {
@@ -1343,7 +1303,7 @@ async function addEmployee(event) {
                   <div>
                     <h2 className="text-lg font-bold text-slate-900">Live Employee Locations</h2>
                     <p className="mt-1 text-xs text-slate-500">
-                      Present live locations shown only between 10:00 AM and 7:00 PM IST
+                      Present live locations shown until 7:00 PM IST
                     </p>
                   </div>
                   <button

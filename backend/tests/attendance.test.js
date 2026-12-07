@@ -105,10 +105,11 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(res.body.verified, true);
   });
 
-  await t.test('Employee can check-in and live location follows 10:00 AM - 7:00 PM IST window', async () => {
-    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T09:59:00+05:30')), false);
+  await t.test('Employee can check-in and live location turns off at 7:00 PM IST', async () => {
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T09:59:00+05:30')), true);
     assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T10:00:00+05:30')), true);
-    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T19:00:00+05:30')), true);
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T18:59:00+05:30')), true);
+    assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T19:00:00+05:30')), false);
     assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T19:01:00+05:30')), false);
 
     const inWindowNow = isWithinLocationWindowIST(new Date());

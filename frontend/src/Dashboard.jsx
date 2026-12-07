@@ -100,8 +100,8 @@ function isWithinLocationWindowIST(date = new Date()) {
   const hour = Number(values.hour) % 24;
   const minute = Number(values.minute);
   const totalMinutes = hour * 60 + minute;
-  // 10:00 AM (600) to 7:00 PM (1140) IST
-  return totalMinutes >= 600 && totalMinutes <= 1140;
+  // Live location active whenever checked in today, turns off at 7:00 PM (1140 min) IST
+  return totalMinutes < 1140;
 }
 
 function getGreeting() {
@@ -169,6 +169,8 @@ export default function Dashboard() {
   const pendingActionRef = useRef(null);
   const submitLockRef = useRef(false);
   const locationWatchRef = useRef(null);
+  const locationIntervalRef = useRef(null);
+  const currentCoordsRef = useRef(null);
   const [currentCoords, setCurrentCoords] = useState(null);
   const [locationStatus, setLocationStatus] = useState("idle");
   // Testing Mode Toggle (persisted in localStorage so refreshes don't reset testing mode)
@@ -354,24 +356,29 @@ const openCamera = useCallback(async (action) => {
     streamRef.current = null;
   }
 
-  // Pre-fetch live GPS location immediately when camera opens
-  setCurrentCoords(null);
+  // Pre-fetch live GPS location when camera opens (keep last valid coords as fallback)
   if (navigator.geolocation) {
     setLocationStatus("fetching");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCurrentCoords({
+        const coords = {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
-        });
+        };
+        currentCoordsRef.current = coords;
+        setCurrentCoords(coords);
         setLocationStatus("ready");
       },
       (err) => {
         console.warn("Camera modal geolocation warning:", err.message);
-        setLocationStatus(err.code === 1 ? "denied" : "error");
+        if (currentCoordsRef.current) {
+          setLocationStatus("ready");
+        } else {
+          setLocationStatus(err.code === 1 ? "denied" : "error");
+        }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 }
     );
   } else {
     setLocationStatus("unsupported");
@@ -435,9 +442,13 @@ const openCamera = useCallback(async (action) => {
     }
 
     // Location tracking stop
-    if (locationWatchRef.current !== null) {
+    if (locationWatchRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(locationWatchRef.current);
       locationWatchRef.current = null;
+    }
+    if (locationIntervalRef.current !== null) {
+      clearInterval(locationIntervalRef.current);
+      locationIntervalRef.current = null;
     }
   };
 }, []);
@@ -446,6 +457,10 @@ const openCamera = useCallback(async (action) => {
     if (locationWatchRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(locationWatchRef.current);
       locationWatchRef.current = null;
+    }
+    if (locationIntervalRef.current !== null) {
+      clearInterval(locationIntervalRef.current);
+      locationIntervalRef.current = null;
     }
   }, []);
 
@@ -473,31 +488,54 @@ const openCamera = useCallback(async (action) => {
 
   const startLocationTracking = useCallback(() => {
     if (!isWithinLocationWindowIST()) return;
-    if (!navigator.geolocation || !window.isSecureContext) return;
-    if (locationWatchRef.current !== null) return;
+    if (!navigator.geolocation) return;
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        void sendLocation(position);
-      },
-      (err) => {
-        console.warn("Location permission/error:", err.message);
-      },
-      { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 }
-    );
+    const pushFreshPosition = () => {
+      if (!isWithinLocationWindowIST()) return;
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const coords = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          };
+          currentCoordsRef.current = coords;
+          setCurrentCoords(coords);
+          void sendLocation(position);
+        },
+        (err) => {
+          console.warn("Location permission/error:", err.message);
+        },
+        { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 }
+      );
+    };
 
-    locationWatchRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        void sendLocation(position);
-      },
-      (err) => {
-        console.warn("Location watch error:", err.message);
-      },
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
-    );
+    if (locationWatchRef.current === null) {
+      pushFreshPosition();
+      locationWatchRef.current = navigator.geolocation.watchPosition(
+        (position) => {
+          const coords = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          };
+          currentCoordsRef.current = coords;
+          setCurrentCoords(coords);
+          void sendLocation(position);
+        },
+        (err) => {
+          console.warn("Location watch error:", err.message);
+        },
+        { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
+      );
+    }
+
+    if (locationIntervalRef.current === null) {
+      locationIntervalRef.current = setInterval(pushFreshPosition, 30000);
+    }
   }, [sendLocation]);
 
-  // Keep live location tracking active only while checked in AND within 10:00 AM - 7:00 PM IST.
+  // Keep live location tracking active while checked in today, turning off at 7:00 PM IST.
   // Also auto-refresh once after 7:00 PM IST so backend auto-checkout at 7:00 PM updates the UI.
   useEffect(() => {
     let autoCheckoutTriggered = false;
@@ -569,8 +607,8 @@ const openCamera = useCallback(async (action) => {
         throw new Error(verification.message || "Face verification failed.");
       }
 
-      // 4. Capture current GPS coordinates (with coarse fallback if high-accuracy times out).
-      let locCoords = currentCoords;
+      // 4. Capture current GPS coordinates (with coarse & cached fallback if high-accuracy times out).
+      let locCoords = currentCoords || currentCoordsRef.current;
       if (!locCoords && navigator.geolocation) {
         const readCoords = (opts) =>
           new Promise((resolve) => {
@@ -586,8 +624,12 @@ const openCamera = useCallback(async (action) => {
             );
           });
         locCoords =
-          (await readCoords({ enableHighAccuracy: true, timeout: 5000, maximumAge: 0 })) ||
-          (await readCoords({ enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }));
+          (await readCoords({ enableHighAccuracy: false, timeout: 5000, maximumAge: 120000 })) ||
+          (await readCoords({ enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }));
+        if (locCoords) {
+          currentCoordsRef.current = locCoords;
+          setCurrentCoords(locCoords);
+        }
       }
 
       // 5. Submit the selected attendance action.
