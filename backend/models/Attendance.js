@@ -29,6 +29,14 @@ const attendanceSchema = new mongoose.Schema(
       latitude: Number,
       longitude: Number,
     },
+    lunchStartLocation: {
+      latitude: Number,
+      longitude: Number,
+    },
+    lunchEndLocation: {
+      latitude: Number,
+      longitude: Number,
+    },
     photoPath: { type: String },
   },
   { timestamps: true }

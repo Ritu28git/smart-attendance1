@@ -105,7 +105,7 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(res.body.verified, true);
   });
 
-  await t.test('Employee can check-in and live location turns off at 7:00 PM IST', async () => {
+  await t.test('Only Check-In and Lunch Break locations are stored/shown (never Check-Out)', async () => {
     assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T09:59:00+05:30')), true);
     assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T10:00:00+05:30')), true);
     assert.equal(isWithinLocationWindowIST(new Date('2026-12-05T18:59:00+05:30')), true);
@@ -122,6 +122,24 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(res.body.success, true);
     assert.ok(res.body.attendance.checkIn);
 
+    const lunchStartRes = await request(app)
+      .post('/api/attendance/lunch/start')
+      .set('Authorization', `Bearer ${employeeToken}`)
+      .send({ latitude: 22.71, longitude: 75.81, accuracy: 10 });
+    assert.equal(lunchStartRes.statusCode, 200);
+
+    const lunchEndRes = await request(app)
+      .post('/api/attendance/lunch/end')
+      .set('Authorization', `Bearer ${employeeToken}`)
+      .send({ latitude: 22.72, longitude: 75.82, accuracy: 10 });
+    assert.equal(lunchEndRes.statusCode, 200);
+
+    const checkOutRes = await request(app)
+      .post('/api/attendance/check-out')
+      .set('Authorization', `Bearer ${employeeToken}`)
+      .send({ latitude: 44.44, longitude: 55.55, accuracy: 5 });
+    assert.equal(checkOutRes.statusCode, 200);
+
     const locRes = await request(app)
       .get('/api/attendance/admin/live-locations')
       .set('Authorization', `Bearer ${adminToken}`);
@@ -129,27 +147,18 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     if (inWindowNow) {
       assert.equal(res.body.attendance.location.latitude, 12.34);
       assert.equal(locRes.body.employees.length, 1);
+      assert.equal(locRes.body.employees[0].checkInLocation.latitude, 12.34);
       assert.equal(locRes.body.employees[0].lastLocation.latitude, 12.34);
-
-      const updateRes = await request(app)
-        .post('/api/attendance/location')
-        .set('Authorization', `Bearer ${employeeToken}`)
-        .send({ latitude: 22.75, longitude: 75.91, accuracy: 5 });
-      assert.equal(updateRes.statusCode, 200);
-
-      const updatedLocRes = await request(app)
-        .get('/api/attendance/admin/live-locations')
-        .set('Authorization', `Bearer ${adminToken}`);
-      assert.equal(updatedLocRes.statusCode, 200);
-      assert.equal(updatedLocRes.body.employees[0].lastLocation.latitude, 22.75);
-      assert.equal(updatedLocRes.body.employees[0].lastLocation.longitude, 75.91);
+      assert.equal(locRes.body.employees[0].lunchStartLocation.latitude, 22.71);
+      assert.equal(locRes.body.employees[0].lunchEndLocation.latitude, 22.72);
 
       const allRes = await request(app)
         .get('/api/attendance/admin')
         .set('Authorization', `Bearer ${adminToken}`);
       assert.equal(allRes.statusCode, 200);
-      assert.equal(allRes.body.records[0].location.latitude, 22.75);
-      assert.equal(allRes.body.records[0].location.longitude, 75.91);
+      assert.equal(allRes.body.records[0].location.latitude, 12.34);
+      assert.equal(allRes.body.records[0].lunchStartLocation.latitude, 22.71);
+      assert.equal(allRes.body.records[0].lunchEndLocation.latitude, 22.72);
     } else {
       assert.equal(locRes.body.outsideWindow, true);
       assert.equal(locRes.body.employees.length, 0);

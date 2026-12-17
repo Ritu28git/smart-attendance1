@@ -311,7 +311,6 @@ export default function AdminDashboard() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
   const [liveLocations, setLiveLocations] = useState([]);
-  const [liveLocationsFetchedAt, setLiveLocationsFetchedAt] = useState(0);
   const [liveLocationNotice, setLiveLocationNotice] = useState("");
   const [locationError, setLocationError] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -543,7 +542,6 @@ export default function AdminDashboard() {
 
       setLiveLocationNotice(data.outsideWindow ? data.message || "Live location turns off after 7:00 PM IST." : "");
       setLiveLocations(data.employees || data.locations || data.data || []);
-      setLiveLocationsFetchedAt(Date.now());
     } catch (e) {
       setLocationError(e.message || "Locations load nahi hui.");
       setLiveLocationNotice("");
@@ -1303,9 +1301,9 @@ async function addEmployee(event) {
               <section className="mt-6 overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 shadow-md shadow-indigo-100/30">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-6">
                   <div>
-                    <h2 className="text-lg font-bold text-slate-900">Live Employee Locations</h2>
+                    <h2 className="text-lg font-bold text-slate-900">Employee Check-In &amp; Lunch Locations</h2>
                     <p className="mt-1 text-xs text-slate-500">
-                      Showing current live location until 7:00 PM IST
+                      Only Check-In &amp; Lunch Break locations are shown until 7:00 PM IST (Check-Out location is hidden)
                     </p>
                   </div>
                   <button
@@ -1338,60 +1336,65 @@ async function addEmployee(event) {
                         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                           <tr>
                             <th className="p-3">Employee</th>
-                            <th className="p-3">Latitude</th>
-                            <th className="p-3">Longitude</th>
-                            <th className="p-3">Accuracy</th>
-                            <th className="p-3">Last Updated</th>
-                            <th className="p-3">Map</th>
+                            <th className="p-3">Check-In Location</th>
+                            <th className="p-3">Check-In Time</th>
+                            <th className="p-3">Lunch Break Location</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {liveLocations.map((employee, index) => {
-                            const loc = employee.lastLocation || employee.location || {};
-                            const lat = loc.latitude ?? loc.lat;
-                            const lng = loc.longitude ?? loc.lng ?? loc.lon;
+                            const checkInLoc = employee.checkInLocation || employee.lastLocation || employee.location || null;
+                            const lunchLoc = employee.lunchEndLocation || employee.lunchStartLocation || employee.lunchLocation || null;
                             const employeeName = employee.name || employee.fullName || employee.employee?.name || "Employee";
+                            const hasCheckIn =
+                              checkInLoc &&
+                              typeof checkInLoc.latitude === "number" &&
+                              typeof checkInLoc.longitude === "number";
+                            const hasLunch =
+                              lunchLoc &&
+                              typeof lunchLoc.latitude === "number" &&
+                              typeof lunchLoc.longitude === "number";
 
                             return (
                               <tr key={employee._id || employee.employeeId || index}>
                                 <td className="p-3 font-semibold text-slate-800">{employeeName}</td>
-                                <td className="p-3">{lat ?? "—"}</td>
-                                <td className="p-3">{lng ?? "—"}</td>
                                 <td className="p-3">
-                                  {loc.accuracy != null ? `${Math.round(loc.accuracy)} m` : "—"}
-                                </td>
-                                <td className="p-3">
-                                  {loc.updatedAt || loc.timestamp ? (
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span>{new Date(loc.updatedAt || loc.timestamp).toLocaleString("en-IN")}</span>
-                                      {(() => {
-                                        const ts = new Date(loc.updatedAt || loc.timestamp).getTime();
-                                        const isFresh = liveLocationsFetchedAt > 0 && liveLocationsFetchedAt - ts < 120000;
-                                        return (
-                                          <span
-                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                              isFresh
-                                                ? "bg-emerald-100 text-emerald-700"
-                                                : "bg-slate-100 text-slate-600"
-                                            }`}
-                                          >
-                                            {isFresh ? "Live Now" : "Last Known"}
-                                          </span>
-                                        );
-                                      })()}
+                                  {hasCheckIn ? (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-mono text-xs text-slate-600">
+                                        {checkInLoc.latitude.toFixed(5)}, {checkInLoc.longitude.toFixed(5)}
+                                      </span>
+                                      <a
+                                        href={`https://www.google.com/maps?q=${checkInLoc.latitude},${checkInLoc.longitude}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-indigo-600 hover:underline"
+                                      >
+                                        Open Map
+                                      </a>
                                     </div>
                                   ) : "—"}
                                 </td>
+                                <td className="p-3 text-slate-600">
+                                  {checkInLoc?.updatedAt
+                                    ? new Date(checkInLoc.updatedAt).toLocaleString("en-IN")
+                                    : "—"}
+                                </td>
                                 <td className="p-3">
-                                  {lat != null && lng != null ? (
-                                    <a
-                                      href={`https://www.google.com/maps?q=${lat},${lng}`}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="font-semibold text-indigo-600 hover:underline"
-                                    >
-                                      Open Map
-                                    </a>
+                                  {hasLunch ? (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-mono text-xs text-slate-600">
+                                        {lunchLoc.latitude.toFixed(5)}, {lunchLoc.longitude.toFixed(5)}
+                                      </span>
+                                      <a
+                                        href={`https://www.google.com/maps?q=${lunchLoc.latitude},${lunchLoc.longitude}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-amber-700 hover:underline"
+                                      >
+                                        Lunch Map
+                                      </a>
+                                    </div>
                                   ) : "—"}
                                 </td>
                               </tr>
@@ -1562,26 +1565,50 @@ async function addEmployee(event) {
                             <td className="px-6 py-4 text-slate-600">{formatTime(r.checkOut)}</td>
                             <td className="px-6 py-4">
                               {(() => {
-                                const empMongoId = typeof r.employee === "object" ? r.employee?._id : r.employee;
-                                const liveEntry =
-                                  r.date === today && !liveLocationNotice
-                                    ? liveLocations.find((item) => String(item._id) === String(empMongoId))
+                                const checkInLoc =
+                                  r.location &&
+                                  typeof r.location.latitude === "number" &&
+                                  typeof r.location.longitude === "number"
+                                    ? r.location
                                     : null;
-                                const presentLoc = liveEntry?.lastLocation || r.location;
-                                return presentLoc &&
-                                  typeof presentLoc.latitude === "number" &&
-                                  typeof presentLoc.longitude === "number" ? (
-                                  <a
-                                    href={`https://www.google.com/maps?q=${presentLoc.latitude},${presentLoc.longitude}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-                                  >
-                                    <MapPin size={12} className="text-indigo-600" />
-                                    <span>View Map</span>
-                                  </a>
-                                ) : (
-                                  <span className="text-xs text-slate-400">—</span>
+                                const lunchLoc =
+                                  r.lunchEndLocation &&
+                                  typeof r.lunchEndLocation.latitude === "number" &&
+                                  typeof r.lunchEndLocation.longitude === "number"
+                                    ? r.lunchEndLocation
+                                    : r.lunchStartLocation &&
+                                      typeof r.lunchStartLocation.latitude === "number" &&
+                                      typeof r.lunchStartLocation.longitude === "number"
+                                    ? r.lunchStartLocation
+                                    : null;
+                                if (!checkInLoc && !lunchLoc) {
+                                  return <span className="text-xs text-slate-400">—</span>;
+                                }
+                                return (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {checkInLoc && (
+                                      <a
+                                        href={`https://www.google.com/maps?q=${checkInLoc.latitude},${checkInLoc.longitude}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                                      >
+                                        <MapPin size={12} className="text-indigo-600" />
+                                        <span>Check-In</span>
+                                      </a>
+                                    )}
+                                    {lunchLoc && (
+                                      <a
+                                        href={`https://www.google.com/maps?q=${lunchLoc.latitude},${lunchLoc.longitude}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                                      >
+                                        <MapPin size={12} className="text-amber-600" />
+                                        <span>Lunch</span>
+                                      </a>
+                                    )}
+                                  </div>
                                 );
                               })()}
                             </td>

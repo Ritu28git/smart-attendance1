@@ -64,6 +64,27 @@ function isLateCheckInIST(value) {
   return getISTParts(date).totalMinutes > LATE_THRESHOLD_MINUTES_IST;
 }
 
+function extractValidLocation(body) {
+  const { latitude, longitude, accuracy } = body || {};
+  if (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  ) {
+    return {
+      latitude,
+      longitude,
+      accuracy: typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null,
+    };
+  }
+  return null;
+}
+
 // Automatically close open shifts at 7:00 PM IST (19:00) once 7:00 PM IST has passed.
 async function autoCloseExpiredShifts(now = new Date(), employeeId = null) {
   const { dateStr: todayStr, totalMinutes } = getISTParts(now);
@@ -155,7 +176,8 @@ async function checkIn(req, res) {
 
     record.late = isLateCheckInIST(now);
 
-    const { latitude, longitude, accuracy, consent, photo } = req.body || {};
+    const { consent, photo } = req.body || {};
+    const validLoc = extractValidLocation(req.body);
 
     if (photo && typeof photo === "string" && photo.startsWith("data:image/")) {
       try {
@@ -171,20 +193,14 @@ async function checkIn(req, res) {
       }
     }
 
-    if (
-      isWithinLocationWindowIST(now) &&
-      typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude)
-    ) {
-      record.location = { latitude, longitude };
+    if (isWithinLocationWindowIST(now) && validLoc) {
+      record.location = { latitude: validLoc.latitude, longitude: validLoc.longitude };
       await User.findByIdAndUpdate(req.user._id, {
         $set: {
           lastLocation: {
-            latitude,
-            longitude,
-            accuracy: typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null,
+            latitude: validLoc.latitude,
+            longitude: validLoc.longitude,
+            accuracy: validLoc.accuracy,
             updatedAt: now,
           },
         },
@@ -251,28 +267,8 @@ async function checkOut(req, res) {
       });
     }
 
-    const { latitude, longitude, accuracy } = req.body || {};
-    const checkOutNow = new Date();
-    if (
-      isWithinLocationWindowIST(checkOutNow) &&
-      typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude)
-    ) {
-      await User.findByIdAndUpdate(req.user._id, {
-        $set: {
-          lastLocation: {
-            latitude,
-            longitude,
-            accuracy: typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null,
-            updatedAt: checkOutNow,
-          },
-        },
-      });
-    }
-
-    attendance.checkOut = checkOutNow;
+    // Check-out location must never be stored or shown
+    attendance.checkOut = new Date();
     attendance.status = "checked-out";
 
     await attendance.save();
@@ -324,7 +320,16 @@ async function startLunch(req, res) {
       });
     }
 
-    attendance.lunchStart = new Date();
+    const lunchStartNow = new Date();
+    const validLoc = extractValidLocation(req.body);
+    if (isWithinLocationWindowIST(lunchStartNow) && validLoc) {
+      attendance.lunchStartLocation = {
+        latitude: validLoc.latitude,
+        longitude: validLoc.longitude,
+      };
+    }
+
+    attendance.lunchStart = lunchStartNow;
     await attendance.save();
 
     return res.status(200).json({
@@ -367,7 +372,16 @@ async function endLunch(req, res) {
       });
     }
 
-    attendance.lunchEnd = new Date();
+    const lunchEndNow = new Date();
+    const validLoc = extractValidLocation(req.body);
+    if (isWithinLocationWindowIST(lunchEndNow) && validLoc) {
+      attendance.lunchEndLocation = {
+        latitude: validLoc.latitude,
+        longitude: validLoc.longitude,
+      };
+    }
+
+    attendance.lunchEnd = lunchEndNow;
 
     const diffMs =
       attendance.lunchEnd.getTime() -
@@ -622,36 +636,14 @@ async function getAllAttendance(req, res) {
     const records = await Attendance.find(attendanceFilter)
       .populate(
         "employee",
-        "name employeeId department designation role branchId lastLocation"
+        "name employeeId department designation role branchId"
       )
       .sort({ date: -1, createdAt: -1 });
 
-    const todayStr = getToday();
-    const showPresentLocation = isWithinLocationWindowIST();
-    const serializedRecords = records.map((rec) => {
-      const obj = rec.toObject();
-      const empLoc = obj.employee?.lastLocation;
-      if (
-        showPresentLocation &&
-        obj.date === todayStr &&
-        empLoc &&
-        Number.isFinite(empLoc.latitude) &&
-        Number.isFinite(empLoc.longitude) &&
-        empLoc.updatedAt &&
-        getISTParts(new Date(empLoc.updatedAt)).dateStr === todayStr
-      ) {
-        obj.location = {
-          latitude: empLoc.latitude,
-          longitude: empLoc.longitude,
-        };
-      }
-      return obj;
-    });
-
     return res.status(200).json({
       success: true,
-      count: serializedRecords.length,
-      records: serializedRecords,
+      count: records.length,
+      records,
     });
 
   } catch (err) {

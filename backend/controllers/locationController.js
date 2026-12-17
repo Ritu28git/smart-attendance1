@@ -63,19 +63,22 @@ async function updateMyLocation(req, res) {
       });
     }
 
-    const { dateStr: today } = getISTParts(new Date());
     const now = new Date();
+    const { dateStr: today } = getISTParts(now);
 
-    const attendance = await Attendance.findOne({
+    const activeShift = await Attendance.findOne({
       employee: req.user._id,
       date: today,
       checkIn: { $ne: null },
       checkOut: null,
-    });
+    }).select("_id");
 
-    if (attendance) {
-      attendance.location = { latitude, longitude };
-      await attendance.save();
+    if (!activeShift) {
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        message: "Location tracking is inactive after check-out or before check-in.",
+      });
     }
 
     await User.findByIdAndUpdate(req.user._id, {
@@ -145,42 +148,7 @@ async function getLiveEmployeeLocations(req, res) {
       });
     }
 
-    const usersWithLocation = await User.find({
-      ...employeeFilter,
-      "lastLocation.latitude": { $exists: true, $ne: null },
-    }).select(
-      "name employeeId department designation lastLocation branchId"
-    );
-
-    const employeeMap = new Map();
-
-    usersWithLocation.forEach((emp) => {
-      const location = emp.lastLocation;
-      const updatedToday =
-        location?.updatedAt &&
-        getISTParts(new Date(location.updatedAt)).dateStr === today &&
-        isWithinLocationWindowIST(new Date(location.updatedAt));
-
-      if (
-        location &&
-        updatedToday &&
-        Number.isFinite(location.latitude) &&
-        Number.isFinite(location.longitude)
-      ) {
-        employeeMap.set(emp._id.toString(), {
-          _id: emp._id,
-          name: emp.name,
-          employeeId: emp.employeeId,
-          department: emp.department || "",
-          designation: emp.designation || "",
-          branchId: emp.branchId || null,
-          lastLocation: location,
-          status: "active",
-        });
-      }
-    });
-
-    // Today's attendance status (query all matching branch employees checked in today)
+    // Today's attendance status (only Check-In and Lunch Break locations; never Check-Out)
     const branchEmployees = await User.find(employeeFilter).select("_id");
     const branchEmployeeIds = branchEmployees.map((emp) => emp._id);
 
@@ -197,65 +165,54 @@ async function getLiveEmployeeLocations(req, res) {
           .sort({ checkIn: -1 })
       : [];
 
-    todayAttendances.forEach((att) => {
-      const emp = att.employee;
-
-      if (!emp) return;
-
-      const empIdStr = emp._id.toString();
-      let existing = employeeMap.get(empIdStr);
-
-      const attLocationInWindow =
-        att.location &&
-        Number.isFinite(att.location.latitude) &&
-        Number.isFinite(att.location.longitude) &&
-        att.checkIn &&
-        isWithinLocationWindowIST(new Date(att.checkIn));
-
-      const location = attLocationInWindow
+    const toCoord = (loc, timestamp) =>
+      loc && Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)
         ? {
-            latitude: att.location.latitude,
-            longitude: att.location.longitude,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
             accuracy: null,
-            updatedAt: att.checkIn,
+            updatedAt: timestamp || null,
           }
         : null;
 
-      if (!existing && location) {
-        existing = {
-          _id: emp._id,
-          name: emp.name,
-          employeeId: emp.employeeId,
-          department: emp.department || "",
-          designation: emp.designation || "",
-          branchId: emp.branchId || null,
-          lastLocation: location,
-          status: "active",
-        };
-        employeeMap.set(empIdStr, existing);
-      }
+    const employeeMap = new Map();
 
-      if (!existing) return;
+    todayAttendances.forEach((att) => {
+      const emp = att.employee;
+      if (!emp) return;
 
-      if (location) {
-        const userLocationTime = existing.lastLocation?.updatedAt
-          ? new Date(existing.lastLocation.updatedAt).getTime()
-          : 0;
+      const empIdStr = emp._id.toString();
+      if (employeeMap.has(empIdStr)) return;
 
-        const attendanceLocationTime = new Date(
-          location.updatedAt
-        ).getTime();
+      const checkInInWindow =
+        att.checkIn && isWithinLocationWindowIST(new Date(att.checkIn));
+      const checkInLocation = checkInInWindow
+        ? toCoord(att.location, att.checkIn)
+        : null;
+      const lunchStartLocation = toCoord(att.lunchStartLocation, att.lunchStart);
+      const lunchEndLocation = toCoord(att.lunchEndLocation, att.lunchEnd);
+      const lunchLocation = lunchEndLocation || lunchStartLocation || null;
 
-        if (attendanceLocationTime > userLocationTime) {
-          existing.lastLocation = location;
-        }
-      }
+      if (!checkInLocation && !lunchLocation) return;
 
-      existing.status = att.checkOut
-        ? "checked-out"
-        : att.lunchStart && !att.lunchEnd
-        ? "on-lunch"
-        : "working";
+      employeeMap.set(empIdStr, {
+        _id: emp._id,
+        name: emp.name,
+        employeeId: emp.employeeId,
+        department: emp.department || "",
+        designation: emp.designation || "",
+        branchId: emp.branchId || null,
+        checkInLocation,
+        lunchStartLocation,
+        lunchEndLocation,
+        lunchLocation,
+        lastLocation: checkInLocation || lunchLocation,
+        status: att.checkOut
+          ? "checked-out"
+          : att.lunchStart && !att.lunchEnd
+          ? "on-lunch"
+          : "working",
+      });
     });
 
     const employees = Array.from(employeeMap.values());
