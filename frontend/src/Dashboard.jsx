@@ -88,6 +88,22 @@ function isSundayToday() {
   return dayStr === "Sun";
 }
 
+function isWithinLocationWindowIST(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const values = {};
+  for (const part of parts) values[part.type] = part.value;
+  const hour = Number(values.hour) % 24;
+  const minute = Number(values.minute);
+  const totalMinutes = hour * 60 + minute;
+  // Live location active whenever checked in today, turns off at 7:00 PM (1140 min) IST
+  return totalMinutes < 1140;
+}
+
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Good Morning";
@@ -153,9 +169,12 @@ export default function Dashboard() {
   const streamRef = useRef(null);
   const pendingActionRef = useRef(null);
   const submitLockRef = useRef(false);
+  const locationWatchRef = useRef(null);
+  const locationIntervalRef = useRef(null);
   const currentCoordsRef = useRef(null);
   const [currentCoords, setCurrentCoords] = useState(null);
   const [locationStatus, setLocationStatus] = useState("idle");
+  const [lastLocationSentAt, setLastLocationSentAt] = useState(null);
   // Testing Mode Toggle (persisted in localStorage so refreshes don't reset testing mode)
   const [simulateWorkday, setSimulateWorkday] = useState(() => {
     return localStorage.getItem("simulateWorkday") === "true";
@@ -429,14 +448,123 @@ const openCamera = useCallback(async (action) => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
     }
+
+    // Location tracking stop
+    if (locationWatchRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(locationWatchRef.current);
+      locationWatchRef.current = null;
+    }
+    if (locationIntervalRef.current !== null) {
+      clearInterval(locationIntervalRef.current);
+      locationIntervalRef.current = null;
+    }
   };
 }, []);
 
-  // Auto-refresh once after 7:00 PM IST so backend auto-checkout at 7:00 PM updates the UI.
+  const stopLocationTracking = useCallback(() => {
+    if (locationWatchRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(locationWatchRef.current);
+      locationWatchRef.current = null;
+    }
+    if (locationIntervalRef.current !== null) {
+      clearInterval(locationIntervalRef.current);
+      locationIntervalRef.current = null;
+    }
+  }, []);
+
+  const sendLocation = useCallback(
+    async (position) => {
+      if (!isWithinLocationWindowIST()) return;
+      try {
+        await readResponse(
+          await fetch(`${API}/attendance/location`, {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+            }),
+          })
+        );
+        setLocationStatus("ready");
+        setLastLocationSentAt(new Date());
+      } catch (err) {
+        console.error("Location update failed:", err);
+      }
+    },
+    [authHeaders]
+  );
+
+  const pushFreshPosition = useCallback(() => {
+    if (!isWithinLocationWindowIST() || !navigator.geolocation) return;
+    const handleSuccess = (position) => {
+      const coords = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+      };
+      currentCoordsRef.current = coords;
+      setCurrentCoords(coords);
+      setLocationStatus("ready");
+      void sendLocation(position);
+    };
+    navigator.geolocation.getCurrentPosition(
+      handleSuccess,
+      () => {
+        navigator.geolocation.getCurrentPosition(
+          handleSuccess,
+          (err) => {
+            console.warn("Location permission/error:", err.message);
+            setLocationStatus(err.code === 1 ? "denied" : "error");
+          },
+          { enableHighAccuracy: false, maximumAge: 15000, timeout: 10000 }
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+  }, [sendLocation]);
+
+  const startLocationTracking = useCallback(() => {
+    if (!isWithinLocationWindowIST()) return;
+    if (!navigator.geolocation) return;
+
+    if (locationWatchRef.current === null) {
+      pushFreshPosition();
+      locationWatchRef.current = navigator.geolocation.watchPosition(
+        (position) => {
+          const coords = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          };
+          currentCoordsRef.current = coords;
+          setCurrentCoords(coords);
+          void sendLocation(position);
+        },
+        (err) => {
+          console.warn("Location watch error:", err.message);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+
+    if (locationIntervalRef.current === null) {
+      locationIntervalRef.current = setInterval(pushFreshPosition, 15000);
+    }
+  }, [pushFreshPosition, sendLocation]);
+
+  // Keep live location tracking active while checked in today, turning off at check-out or 7:00 PM IST.
   useEffect(() => {
     let autoCheckoutTriggered = false;
-    const checkAutoCheckout = () => {
+    const syncTracking = () => {
       const isActiveShift = Boolean(todayRecord?.checkIn && !todayRecord?.checkOut);
+      if (isActiveShift && isWithinLocationWindowIST()) {
+        startLocationTracking();
+      } else {
+        stopLocationTracking();
+      }
+
       if (isActiveShift && !autoCheckoutTriggered) {
         const sevenPmToday = new Date(`${getTodayIST()}T19:00:00+05:30`);
         if (
@@ -449,10 +577,27 @@ const openCamera = useCallback(async (action) => {
       }
     };
 
-    checkAutoCheckout();
-    const windowCheck = setInterval(checkAutoCheckout, 60000);
-    return () => clearInterval(windowCheck);
-  }, [todayRecord, loadData]);
+    const handleVisibilityOrFocus = () => {
+      if (
+        document.visibilityState === "visible" &&
+        todayRecord?.checkIn &&
+        !todayRecord?.checkOut &&
+        isWithinLocationWindowIST()
+      ) {
+        pushFreshPosition();
+      }
+    };
+
+    syncTracking();
+    const windowCheck = setInterval(syncTracking, 60000);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      clearInterval(windowCheck);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, [todayRecord, pushFreshPosition, startLocationTracking, stopLocationTracking, loadData]);
 
   const captureAndSubmit = async () => {
     // Ignore rapid repeated taps while verification/attendance is processing.
@@ -556,6 +701,12 @@ const openCamera = useCallback(async (action) => {
       );
 
       setMessage(result.message || "Attendance updated successfully.");
+      if (action === "checkOut") {
+        stopLocationTracking();
+      } else {
+        if (locCoords) void sendLocation({ coords: locCoords });
+        startLocationTracking();
+      }
 
       if (result.attendance) setTodayRecord(result.attendance);
       stopCamera();
@@ -1022,6 +1173,27 @@ const openCamera = useCallback(async (action) => {
                           <span className="rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-bold text-slate-900">
                             Late Coming (After 10:15 AM)
                           </span>
+                        )}
+                        {checkedIn && !checkedOut && isWithinLocationWindowIST() && (
+                          <button
+                            type="button"
+                            onClick={pushFreshPosition}
+                            title="Click to send your current live location now"
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold backdrop-blur-md transition ${
+                              locationStatus === "denied" || locationStatus === "error"
+                                ? "border-red-300 bg-red-500/80 text-white hover:bg-red-500"
+                                : "border-white/30 bg-white/15 text-white hover:bg-white/25"
+                            }`}
+                          >
+                            <MapPin size={12} />
+                            {locationStatus === "denied"
+                              ? "Location Blocked — Allow GPS"
+                              : locationStatus === "error"
+                              ? "GPS Unavailable — Retry"
+                              : lastLocationSentAt
+                              ? `Live GPS Active (${formatTime(lastLocationSentAt)})`
+                              : "Sharing Live GPS..."}
+                          </button>
                         )}
                       </div>
                       <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-3xl">
@@ -1653,11 +1825,7 @@ const openCamera = useCallback(async (action) => {
                     size={16}
                     className={currentCoords ? "text-emerald-400" : "animate-pulse text-amber-400"}
                   />
-                  <span className="font-semibold text-slate-200">
-                    {cameraAction === "lunchStart" || cameraAction === "lunchEnd"
-                      ? "Lunch Break Location:"
-                      : "Check-In Location:"}
-                  </span>
+                  <span className="font-semibold text-slate-200">Live GPS Location:</span>
                 </div>
                 {currentCoords ? (
                   <span className="font-mono font-bold text-emerald-300">

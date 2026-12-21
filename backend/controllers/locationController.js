@@ -66,20 +66,23 @@ async function updateMyLocation(req, res) {
     const now = new Date();
     const { dateStr: today } = getISTParts(now);
 
-    const activeShift = await Attendance.findOne({
+    const attendance = await Attendance.findOne({
       employee: req.user._id,
       date: today,
       checkIn: { $ne: null },
       checkOut: null,
-    }).select("_id");
+    });
 
-    if (!activeShift) {
+    if (!attendance) {
       return res.status(200).json({
         success: true,
         skipped: true,
         message: "Location tracking is inactive after check-out or before check-in.",
       });
     }
+
+    attendance.location = { latitude, longitude };
+    await attendance.save();
 
     await User.findByIdAndUpdate(req.user._id, {
       $set: {
@@ -148,7 +151,42 @@ async function getLiveEmployeeLocations(req, res) {
       });
     }
 
-    // Today's attendance status (only Check-In and Lunch Break locations; never Check-Out)
+    // Today's latest live location per employee (never Check-Out)
+    const usersWithLocation = await User.find({
+      ...employeeFilter,
+      "lastLocation.latitude": { $exists: true, $ne: null },
+    }).select(
+      "name employeeId department designation lastLocation branchId"
+    );
+
+    const employeeMap = new Map();
+
+    usersWithLocation.forEach((emp) => {
+      const location = emp.lastLocation;
+      const updatedToday =
+        location?.updatedAt &&
+        getISTParts(new Date(location.updatedAt)).dateStr === today &&
+        isWithinLocationWindowIST(new Date(location.updatedAt));
+
+      if (
+        location &&
+        updatedToday &&
+        Number.isFinite(location.latitude) &&
+        Number.isFinite(location.longitude)
+      ) {
+        employeeMap.set(emp._id.toString(), {
+          _id: emp._id,
+          name: emp.name,
+          employeeId: emp.employeeId,
+          department: emp.department || "",
+          designation: emp.designation || "",
+          branchId: emp.branchId || null,
+          lastLocation: location,
+          status: "working",
+        });
+      }
+    });
+
     const branchEmployees = await User.find(employeeFilter).select("_id");
     const branchEmployeeIds = branchEmployees.map((emp) => emp._id);
 
@@ -166,53 +204,70 @@ async function getLiveEmployeeLocations(req, res) {
       : [];
 
     const toCoord = (loc, timestamp) =>
-      loc && Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)
+      loc &&
+      Number.isFinite(loc.latitude) &&
+      Number.isFinite(loc.longitude) &&
+      timestamp &&
+      isWithinLocationWindowIST(new Date(timestamp))
         ? {
             latitude: loc.latitude,
             longitude: loc.longitude,
             accuracy: null,
-            updatedAt: timestamp || null,
+            updatedAt: timestamp,
           }
         : null;
-
-    const employeeMap = new Map();
 
     todayAttendances.forEach((att) => {
       const emp = att.employee;
       if (!emp) return;
 
       const empIdStr = emp._id.toString();
-      if (employeeMap.has(empIdStr)) return;
+      let existing = employeeMap.get(empIdStr);
 
-      const checkInInWindow =
-        att.checkIn && isWithinLocationWindowIST(new Date(att.checkIn));
-      const checkInLocation = checkInInWindow
-        ? toCoord(att.location, att.checkIn)
-        : null;
-      const lunchStartLocation = toCoord(att.lunchStartLocation, att.lunchStart);
-      const lunchEndLocation = toCoord(att.lunchEndLocation, att.lunchEnd);
-      const lunchLocation = lunchEndLocation || lunchStartLocation || null;
+      const candidates = [
+        toCoord(att.lunchEndLocation, att.lunchEnd),
+        toCoord(att.lunchStartLocation, att.lunchStart),
+        toCoord(att.location, att.checkIn),
+      ].filter(Boolean);
 
-      if (!checkInLocation && !lunchLocation) return;
+      const newestAttLoc = candidates.reduce((best, item) => {
+        if (!best) return item;
+        return new Date(item.updatedAt).getTime() > new Date(best.updatedAt).getTime()
+          ? item
+          : best;
+      }, null);
 
-      employeeMap.set(empIdStr, {
-        _id: emp._id,
-        name: emp.name,
-        employeeId: emp.employeeId,
-        department: emp.department || "",
-        designation: emp.designation || "",
-        branchId: emp.branchId || null,
-        checkInLocation,
-        lunchStartLocation,
-        lunchEndLocation,
-        lunchLocation,
-        lastLocation: checkInLocation || lunchLocation,
-        status: att.checkOut
-          ? "checked-out"
-          : att.lunchStart && !att.lunchEnd
-          ? "on-lunch"
-          : "working",
-      });
+      if (!existing && newestAttLoc) {
+        existing = {
+          _id: emp._id,
+          name: emp.name,
+          employeeId: emp.employeeId,
+          department: emp.department || "",
+          designation: emp.designation || "",
+          branchId: emp.branchId || null,
+          lastLocation: newestAttLoc,
+          status: "working",
+        };
+        employeeMap.set(empIdStr, existing);
+      }
+
+      if (!existing) return;
+
+      if (newestAttLoc) {
+        const userTime = existing.lastLocation?.updatedAt
+          ? new Date(existing.lastLocation.updatedAt).getTime()
+          : 0;
+        const attTime = new Date(newestAttLoc.updatedAt).getTime();
+        if (attTime > userTime) {
+          existing.lastLocation = newestAttLoc;
+        }
+      }
+
+      existing.status = att.checkOut
+        ? "checked-out"
+        : att.lunchStart && !att.lunchEnd
+        ? "on-lunch"
+        : "working";
     });
 
     const employees = Array.from(employeeMap.values());

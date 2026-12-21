@@ -327,6 +327,20 @@ async function startLunch(req, res) {
         latitude: validLoc.latitude,
         longitude: validLoc.longitude,
       };
+      attendance.location = {
+        latitude: validLoc.latitude,
+        longitude: validLoc.longitude,
+      };
+      await User.findByIdAndUpdate(req.user._id, {
+        $set: {
+          lastLocation: {
+            latitude: validLoc.latitude,
+            longitude: validLoc.longitude,
+            accuracy: validLoc.accuracy,
+            updatedAt: lunchStartNow,
+          },
+        },
+      });
     }
 
     attendance.lunchStart = lunchStartNow;
@@ -379,6 +393,20 @@ async function endLunch(req, res) {
         latitude: validLoc.latitude,
         longitude: validLoc.longitude,
       };
+      attendance.location = {
+        latitude: validLoc.latitude,
+        longitude: validLoc.longitude,
+      };
+      await User.findByIdAndUpdate(req.user._id, {
+        $set: {
+          lastLocation: {
+            latitude: validLoc.latitude,
+            longitude: validLoc.longitude,
+            accuracy: validLoc.accuracy,
+            updatedAt: lunchEndNow,
+          },
+        },
+      });
     }
 
     attendance.lunchEnd = lunchEndNow;
@@ -636,14 +664,36 @@ async function getAllAttendance(req, res) {
     const records = await Attendance.find(attendanceFilter)
       .populate(
         "employee",
-        "name employeeId department designation role branchId"
+        "name employeeId department designation role branchId lastLocation"
       )
       .sort({ date: -1, createdAt: -1 });
 
+    const todayStr = getToday();
+    const showLiveLocation = isWithinLocationWindowIST();
+    const serializedRecords = records.map((rec) => {
+      const obj = rec.toObject();
+      const empLoc = obj.employee?.lastLocation;
+      if (
+        showLiveLocation &&
+        obj.date === todayStr &&
+        empLoc &&
+        Number.isFinite(empLoc.latitude) &&
+        Number.isFinite(empLoc.longitude) &&
+        empLoc.updatedAt &&
+        getISTParts(new Date(empLoc.updatedAt)).dateStr === todayStr
+      ) {
+        obj.location = {
+          latitude: empLoc.latitude,
+          longitude: empLoc.longitude,
+        };
+      }
+      return obj;
+    });
+
     return res.status(200).json({
       success: true,
-      count: records.length,
-      records,
+      count: serializedRecords.length,
+      records: serializedRecords,
     });
 
   } catch (err) {
