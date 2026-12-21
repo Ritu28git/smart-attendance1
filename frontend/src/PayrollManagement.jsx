@@ -84,19 +84,19 @@ function formatShortDate(dateStr) {
 function statusPillClass(status) {
   switch (status) {
     case "Present":
-      return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+      return "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
     case "Paid Leave":
-      return "bg-blue-50 text-blue-700 border border-blue-200";
+      return "bg-sky-500/15 text-sky-300 border border-sky-500/30";
     case "Unpaid Leave":
-      return "bg-amber-50 text-amber-800 border border-amber-200";
+      return "bg-amber-500/15 text-amber-300 border border-amber-500/30";
     case "Absent":
-      return "bg-red-50 text-red-700 border border-red-200";
+      return "bg-red-500/15 text-red-300 border border-red-500/30";
     case "Holiday":
-      return "bg-purple-50 text-purple-700 border border-purple-200";
+      return "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30";
     case "Sunday Off":
-      return "bg-slate-100 text-slate-600 border border-slate-200";
+      return "bg-[#0f2244] text-slate-300 border border-[#1e3a6d]";
     default:
-      return "bg-slate-100 text-slate-600 border border-slate-200";
+      return "bg-[#0f2244] text-slate-300 border border-[#1e3a6d]";
   }
 }
 
@@ -301,93 +301,93 @@ export default function PayrollManagement({ API, onRefresh }) {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-xs">
+        <div className="rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200 shadow-xs">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 shadow-xs">
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-200 shadow-xs">
           {notice}
         </div>
       )}
 
       {/* Summary Cards */}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30">
-          <div className="mb-4 inline-flex rounded-2xl bg-indigo-50 p-3 text-indigo-600">
+        <div className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50">
+          <div className="mb-4 inline-flex rounded-2xl bg-sky-500/15 p-3 text-sky-300">
             <Wallet size={22} />
           </div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Base Monthly Payroll</p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-2xl font-black text-slate-900">{loading ? "—" : formatINR(totals.base)}</h2>
-            <span className="text-xs text-slate-500">{filteredPayroll.length} employees</span>
+            <h2 className="text-2xl font-black text-white">{loading ? "—" : formatINR(totals.base)}</h2>
+            <span className="text-xs text-slate-400">{filteredPayroll.length} employees</span>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30">
-          <div className="mb-4 inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-600">
+        <div className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50">
+          <div className="mb-4 inline-flex rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
             <IndianRupee size={22} />
           </div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Net Payable Salary</p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-2xl font-black text-emerald-700">{loading ? "—" : formatINR(totals.net)}</h2>
-            <span className="text-xs text-slate-500">{totalWorkingDays} workdays</span>
+            <h2 className="text-2xl font-black text-emerald-300">{loading ? "—" : formatINR(totals.net)}</h2>
+            <span className="text-xs text-slate-400">{totalWorkingDays} workdays</span>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30">
-          <div className="mb-4 inline-flex rounded-2xl bg-blue-50 p-3 text-blue-600">
+        <div className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50">
+          <div className="mb-4 inline-flex rounded-2xl bg-blue-500/15 p-3 text-blue-300">
             <UserCheck size={22} />
           </div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Working Days</p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-2xl font-black text-slate-900">
+            <h2 className="text-2xl font-black text-white">
               {loading ? "—" : `${totalWorkingDays} Days`}
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-400">
               Out of {totalCycleDays || countCycleDays(startDate, endDate)} days
             </span>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30">
-          <div className="mb-4 inline-flex rounded-2xl bg-amber-50 p-3 text-amber-600">
+        <div className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50">
+          <div className="mb-4 inline-flex rounded-2xl bg-amber-500/15 p-3 text-amber-300">
             <UserX size={22} />
           </div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Leaves & Absents</p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-2xl font-black text-slate-900">
+            <h2 className="text-2xl font-black text-white">
               {loading ? "—" : `${totals.leaves}L / ${totals.absents}A`}
             </h2>
-            <span className="text-xs text-slate-500">Leave / Absent</span>
+            <span className="text-xs text-slate-400">Leave / Absent</span>
           </div>
         </div>
       </div>
 
       {/* Payroll Table */}
-      <section className="overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 shadow-md shadow-indigo-100/30">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-6">
+      <section className="overflow-hidden rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 shadow-lg shadow-[#020814]/50">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#17305c] p-6">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Salary Cycle Payroll & Presence (26 to 25)</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Cycle: <strong>{formatShortDate(startDate)} – {formatShortDate(endDate)}</strong> • Sundays & holidays excluded ({totalWorkingDays} working days).
+            <h2 className="text-lg font-bold text-white">Salary Cycle Payroll & Presence (26 to 25)</h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Cycle: <strong className="text-slate-200">{formatShortDate(startDate)} – {formatShortDate(endDate)}</strong> • Sundays & holidays excluded ({totalWorkingDays} working days).
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-              <Search size={15} />
+            <div className="flex items-center gap-2 rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs text-slate-300">
+              <Search size={15} className="text-sky-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search employee..."
-                className="w-36 bg-transparent text-slate-800 outline-none"
+                className="w-36 bg-transparent text-slate-100 placeholder:text-slate-500 outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" title="Salary cycle month (26th prev month to 25th)">
-              <CalendarDays size={15} className="text-indigo-600" />
-              <span className="font-semibold text-slate-500">Cycle:</span>
+            <div className="flex items-center gap-2 rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs text-slate-300" title="Salary cycle month (26th prev month to 25th)">
+              <CalendarDays size={15} className="text-sky-400" />
+              <span className="font-semibold text-slate-400">Cycle:</span>
               <input
                 type="month"
                 value={month}
@@ -399,24 +399,24 @@ export default function PayrollManagement({ API, onRefresh }) {
                   setStartDate(range.startDate);
                   setEndDate(range.endDate);
                 }}
-                className="cursor-pointer bg-transparent font-medium text-slate-800 outline-none"
+                className="cursor-pointer bg-transparent font-medium text-slate-100 outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+            <div className="flex items-center gap-1.5 rounded-xl border border-[#1f3b6e] bg-[#061024] px-2.5 py-2 text-xs text-slate-300">
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => e.target.value && setStartDate(e.target.value)}
-                className="bg-transparent font-medium text-slate-800 outline-none"
+                className="bg-transparent font-medium text-slate-100 outline-none"
                 aria-label="Cycle start date"
               />
-              <span className="text-slate-400">→</span>
+              <span className="text-slate-500">→</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => e.target.value && setEndDate(e.target.value)}
-                className="bg-transparent font-medium text-slate-800 outline-none"
+                className="bg-transparent font-medium text-slate-100 outline-none"
                 aria-label="Cycle end date"
               />
             </div>
@@ -425,7 +425,7 @@ export default function PayrollManagement({ API, onRefresh }) {
               type="button"
               onClick={loadPayroll}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/25 bg-[#0f2447] px-3.5 py-2 text-xs font-semibold text-sky-300 hover:bg-[#16315e] disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               Refresh
@@ -435,7 +435,7 @@ export default function PayrollManagement({ API, onRefresh }) {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+            <thead className="bg-[#08142b] text-xs uppercase tracking-wider text-slate-400">
               <tr>
                 <th className="px-5 py-4 font-semibold">Employee</th>
                 <th className="px-5 py-4 font-semibold">Attendance & Leave</th>
@@ -446,15 +446,15 @@ export default function PayrollManagement({ API, onRefresh }) {
                 <th className="px-5 py-4 font-semibold">Net Payable</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#17305c]">
               {filteredPayroll.map((emp) => {
                 const draftVal = salaryDrafts[emp._id] ?? String(emp.monthlySalary ?? 0);
                 const salaryChanged = Number(draftVal) !== Number(emp.monthlySalary ?? 0);
                 return (
-                  <tr key={emp._id} className="hover:bg-slate-50/80 transition">
+                  <tr key={emp._id} className="hover:bg-[#0f2244]/60 transition">
                     <td className="px-5 py-4">
-                      <p className="font-bold text-slate-900">{emp.name}</p>
-                      <p className="font-mono text-xs text-slate-500">
+                      <p className="font-bold text-white">{emp.name}</p>
+                      <p className="font-mono text-xs text-slate-400">
                         {emp.employeeId} • {emp.department || "General"}
                       </p>
                     </td>
@@ -466,23 +466,23 @@ export default function PayrollManagement({ API, onRefresh }) {
                           setSelectedEmpId(emp._id);
                           setLeaveDate(todayIso >= startDate && todayIso <= endDate ? todayIso : startDate);
                         }}
-                        className="rounded-xl bg-purple-50 px-3 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100 transition"
+                        className="rounded-xl border border-sky-400/25 bg-[#0f2447] px-3 py-2 text-xs font-bold text-sky-300 hover:bg-[#173466] transition"
                       >
                         Presence & Leave
                       </button>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300">
                         <CheckCircle2 size={13} /> {emp.presentDays}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-700">
-                      <span className="font-bold text-blue-700">{emp.paidLeaveDays} Paid</span>
+                    <td className="px-5 py-4 text-xs text-slate-300">
+                      <span className="font-bold text-sky-300">{emp.paidLeaveDays} Paid</span>
                       {" / "}
-                      <span className="font-bold text-amber-700">{emp.unpaidLeaveDays} Unpaid</span>
+                      <span className="font-bold text-amber-300">{emp.unpaidLeaveDays} Unpaid</span>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="inline-flex rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">
+                      <span className="inline-flex rounded-lg bg-red-500/15 px-2.5 py-1 text-xs font-bold text-red-300">
                         {emp.absentDays}
                       </span>
                     </td>
@@ -495,14 +495,14 @@ export default function PayrollManagement({ API, onRefresh }) {
                           onChange={(e) =>
                             setSalaryDrafts((prev) => ({ ...prev, [emp._id]: e.target.value }))
                           }
-                          className="w-28 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 outline-none focus:border-indigo-500"
+                          className="w-28 rounded-xl border border-[#1f3b6e] bg-[#061024] px-2.5 py-1.5 font-mono text-xs font-semibold text-white outline-none focus:border-sky-400"
                         />
                         {salaryChanged && (
                           <button
                             type="button"
                             onClick={() => handleSaveSalary(emp._id)}
                             disabled={savingSalaryId === emp._id}
-                            className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
                             title="Save Salary"
                           >
                             <Save size={12} />
@@ -512,11 +512,11 @@ export default function PayrollManagement({ API, onRefresh }) {
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <p className="font-mono text-sm font-black text-emerald-700">
+                      <p className="font-mono text-sm font-black text-emerald-300">
                         {formatINR(emp.netSalary)}
                       </p>
                       {emp.deductionAmount > 0 && (
-                        <p className="text-[11px] font-medium text-red-600">
+                        <p className="text-[11px] font-medium text-red-300">
                           -{formatINR(emp.deductionAmount)} ({emp.deductibleDays}d deducted)
                         </p>
                       )}
@@ -538,22 +538,22 @@ export default function PayrollManagement({ API, onRefresh }) {
 
       {/* Day-by-Day Attendance & Leave Modal */}
       {selectedEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs">
-          <div className="my-8 w-full max-w-4xl rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#020814]/80 p-4 backdrop-blur-xs">
+          <div className="my-8 w-full max-w-4xl rounded-3xl border border-[#1a3461] bg-[#0b1933] p-6 text-slate-100 shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#17305c] pb-4">
               <div>
-                <h3 className="text-xl font-bold text-slate-900">
+                <h3 className="text-xl font-bold text-white">
                   {selectedEmployee.name} — {formatShortDate(startDate)} to {formatShortDate(endDate)}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-400">
                   ID: {selectedEmployee.employeeId} • Base: {formatINR(selectedEmployee.monthlySalary)} • Net Payable:{" "}
-                  <strong className="text-emerald-700">{formatINR(selectedEmployee.netSalary)}</strong>
+                  <strong className="text-emerald-300">{formatINR(selectedEmployee.netSalary)}</strong>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEmpId(null)}
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-xl p-2 text-slate-400 hover:bg-[#132952] hover:text-white"
               >
                 <X size={20} />
               </button>
@@ -561,22 +561,22 @@ export default function PayrollManagement({ API, onRefresh }) {
 
             {/* Summary badges */}
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-xl bg-emerald-50 px-3 py-1.5 text-emerald-700">
+              <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-emerald-300">
                 Present: {selectedEmployee.presentDays}
               </span>
-              <span className="rounded-xl bg-blue-50 px-3 py-1.5 text-blue-700">
+              <span className="rounded-xl border border-sky-500/30 bg-sky-500/15 px-3 py-1.5 text-sky-300">
                 Paid Leave: {selectedEmployee.paidLeaveDays}
               </span>
-              <span className="rounded-xl bg-amber-50 px-3 py-1.5 text-amber-800">
+              <span className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 text-amber-300">
                 Unpaid Leave: {selectedEmployee.unpaidLeaveDays}
               </span>
-              <span className="rounded-xl bg-red-50 px-3 py-1.5 text-red-700">
+              <span className="rounded-xl border border-red-500/30 bg-red-500/15 px-3 py-1.5 text-red-300">
                 Absent: {selectedEmployee.absentDays}
               </span>
-              <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-slate-700">
+              <span className="rounded-xl border border-[#1e3a6d] bg-[#0f2244] px-3 py-1.5 text-slate-200">
                 Working Days: {selectedEmployee.totalWorkingDays}
               </span>
-              <span className="rounded-xl bg-purple-50 px-3 py-1.5 text-purple-700">
+              <span className="rounded-xl border border-cyan-500/30 bg-cyan-500/15 px-3 py-1.5 text-cyan-300">
                 Per Day: {formatINR(selectedEmployee.perDaySalary)}
               </span>
             </div>
@@ -591,19 +591,19 @@ export default function PayrollManagement({ API, onRefresh }) {
                   void handleMarkLeave(selectedEmployee._id, leaveDate, leaveType, leaveReason);
                 }
               }}
-              className="mt-4 grid gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 sm:grid-cols-5"
+              className="mt-4 grid gap-3 rounded-2xl border border-[#1a3461] bg-[#08142b] p-4 sm:grid-cols-5"
             >
               <input
                 type="date"
                 value={leaveDate}
                 onChange={(e) => setLeaveDate(e.target.value)}
                 required
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                className="rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs text-white outline-none focus:border-sky-400"
               />
               <select
                 value={leaveType}
                 onChange={(e) => setLeaveType(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                className="rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs font-semibold text-white outline-none focus:border-sky-400"
               >
                 <option value="present">Mark Present</option>
                 <option value="paid">Paid Leave (No deduction)</option>
@@ -616,14 +616,14 @@ export default function PayrollManagement({ API, onRefresh }) {
                     value={checkInTime}
                     onChange={(e) => setCheckInTime(e.target.value)}
                     title="Check-in time"
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                    className="rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs text-white outline-none focus:border-sky-400"
                   />
                   <input
                     type="time"
                     value={checkOutTime}
                     onChange={(e) => setCheckOutTime(e.target.value)}
                     title="Check-out time (optional)"
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                    className="rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs text-white outline-none focus:border-sky-400"
                   />
                 </>
               ) : (
@@ -632,7 +632,7 @@ export default function PayrollManagement({ API, onRefresh }) {
                   value={leaveReason}
                   onChange={(e) => setLeaveReason(e.target.value)}
                   placeholder="Reason (optional)"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:col-span-2"
+                  className="rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs text-white placeholder:text-slate-500 outline-none focus:border-sky-400 sm:col-span-2"
                 />
               )}
               <button
@@ -640,8 +640,8 @@ export default function PayrollManagement({ API, onRefresh }) {
                 disabled={busy}
                 className={`rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-50 ${
                   leaveType === "present"
-                    ? "bg-emerald-600 hover:bg-emerald-700"
-                    : "bg-indigo-600 hover:bg-indigo-700"
+                    ? "bg-emerald-600 hover:bg-emerald-500"
+                    : "bg-blue-600 hover:bg-blue-500"
                 }`}
               >
                 {busy ? "Saving..." : leaveType === "present" ? "Mark Present" : "Mark Leave"}
@@ -649,9 +649,9 @@ export default function PayrollManagement({ API, onRefresh }) {
             </form>
 
             {/* Day-by-Day Table */}
-            <div className="mt-4 max-h-80 overflow-y-auto rounded-2xl border border-slate-100">
+            <div className="mt-4 max-h-80 overflow-y-auto rounded-2xl border border-[#1a3461]">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50 uppercase tracking-wider text-slate-500">
+                <thead className="sticky top-0 bg-[#08142b] uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Status</th>
@@ -659,7 +659,7 @@ export default function PayrollManagement({ API, onRefresh }) {
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#17305c]">
                   {selectedEmployee.dailyBreakdown.map((day) => {
                     const weekday = new Date(`${day.date}T12:00:00`).toLocaleDateString("en-IN", {
                       weekday: "short",
@@ -668,8 +668,8 @@ export default function PayrollManagement({ API, onRefresh }) {
                     const isLeave = day.status === "Paid Leave" || day.status === "Unpaid Leave";
 
                     return (
-                      <tr key={day.date} className="hover:bg-slate-50/80">
-                        <td className="px-4 py-2.5 font-mono font-semibold text-slate-800">
+                      <tr key={day.date} className="hover:bg-[#0f2244]/60">
+                        <td className="px-4 py-2.5 font-mono font-semibold text-slate-200">
                           {day.date} <span className="text-slate-400">({weekday})</span>
                         </td>
                         <td className="px-4 py-2.5">
@@ -677,12 +677,12 @@ export default function PayrollManagement({ API, onRefresh }) {
                             {day.status}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-600">
+                        <td className="px-4 py-2.5 text-slate-300">
                           {day.status === "Present" ? (
                             <span className="inline-flex flex-wrap items-center gap-1.5">
                               <span>{`In: ${formatTime(day.checkIn)} • Out: ${formatTime(day.checkOut)}`}</span>
                               {isLateArrivalIST(day.checkIn) && (
-                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
                                   Late Coming
                                 </span>
                               )}
@@ -700,7 +700,7 @@ export default function PayrollManagement({ API, onRefresh }) {
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleMarkPresent(selectedEmployee._id, day.date, checkInTime, checkOutTime)}
-                                className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                                className="rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
                               >
                                 Mark Present
                               </button>
@@ -710,7 +710,7 @@ export default function PayrollManagement({ API, onRefresh }) {
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleRemoveLeave(day.attendanceId)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-2.5 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-500/25 disabled:opacity-50"
                               >
                                 <Trash2 size={12} /> Remove Leave
                               </button>
@@ -721,7 +721,7 @@ export default function PayrollManagement({ API, onRefresh }) {
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleMarkLeave(selectedEmployee._id, day.date, "paid", "")}
-                                  className="rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                                  className="rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
                                 >
                                   Paid Leave
                                 </button>
@@ -729,7 +729,7 @@ export default function PayrollManagement({ API, onRefresh }) {
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleMarkLeave(selectedEmployee._id, day.date, "unpaid", "")}
-                                  className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                                  className="rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
                                 >
                                   Unpaid Leave
                                 </button>

@@ -137,11 +137,11 @@ router.post("/:id/subadmins", async (req, res) => {
       typeof name !== "string" || !name.trim() ||
       typeof employeeId !== "string" || !employeeId.trim() ||
       typeof email !== "string" || !email.trim() ||
-      typeof password !== "string" || password.length < 12
+      typeof password !== "string" || password.length < 6
     ) {
       return res.status(400).json({
         success: false,
-        message: "Name, employee ID, email and password (minimum 12 characters) are required",
+        message: "Name, employee ID, email and password (minimum 6 characters) are required",
       });
     }
 

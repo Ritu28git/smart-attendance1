@@ -579,27 +579,27 @@ const openCamera = useCallback(async (action) => {
   // Determine current live badge status
   let attendanceState = {
     label: "Not Checked In",
-    badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+    badgeClass: "bg-[#0f2244] text-slate-300 border-[#1e3a6d]",
   };
   if (isSunday && !checkedIn) {
     attendanceState = {
       label: "Weekly Off (Sunday)",
-      badgeClass: "bg-purple-100 text-purple-800 border-purple-200",
+      badgeClass: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
     };
   } else if (checkedOut) {
     attendanceState = {
       label: "Checked Out",
-      badgeClass: "bg-slate-200 text-slate-800 border-slate-300",
+      badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
     };
   } else if (onLunchNow) {
     attendanceState = {
       label: "On Lunch Break",
-      badgeClass: "bg-amber-100 text-amber-800 border-amber-300 animate-pulse",
+      badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30 animate-pulse",
     };
   } else if (checkedIn) {
     attendanceState = {
       label: "Working",
-      badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+      badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
     };
   }
 
@@ -662,7 +662,7 @@ const openCamera = useCallback(async (action) => {
         : "End your shift and save daily hours",
       icon: LogOut,
       disabled: !checkedIn || checkedOut || onLunchNow,
-      bgActive: "bg-slate-900 hover:bg-black text-white shadow-slate-900/25",
+      bgActive: "bg-[#0f2447] hover:bg-[#173566] text-white border-[#274b87] shadow-blue-950/50",
     },
   ];
 
@@ -710,35 +710,32 @@ const openCamera = useCallback(async (action) => {
     `${calendarYear}-${String(calendarMonthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-gradient-to-br from-violet-100/70 via-indigo-50/80 to-purple-100/70 text-slate-900 font-sans antialiased">
+    <div className="flex h-screen w-full overflow-hidden bg-[#040b1a] text-slate-100 font-sans antialiased">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-[#020814]/80 backdrop-blur-xs lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Left Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-gradient-to-b from-[#0B0E23] via-[#0E1330] to-[#080A18] border-r border-indigo-950/70 text-white transition-all duration-300 ease-in-out lg:static ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-gradient-to-b from-[#030917] via-[#06122b] to-[#040d21] border-r border-[#17305c] text-white transition-all duration-300 ease-in-out lg:static ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${sidebarCollapsed ? "w-20" : "w-64"}`}
       >
-        {/* Sidebar Header: Logo & Branding */}
-        <div className="flex h-20 items-center justify-between px-5 border-b border-white/5">
+        {/* Sidebar Header: Branding */}
+        <div className="flex h-20 items-center justify-between px-5 border-b border-[#17305c]">
           <div className="flex items-center gap-3 overflow-hidden">
-            <img
-              src="/yunify-logo.png"
-              alt="YUNIFY"
-              className="h-10 w-10 shrink-0 rounded-xl object-contain bg-white/5 p-1"
-            />
-            {!sidebarCollapsed && (
+            {sidebarCollapsed ? (
+              <span className="text-base font-black tracking-wider text-sky-300">AT</span>
+            ) : (
               <div className="flex flex-col">
-                <span className="text-xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400">
-                  YUNIFY
+                <span className="text-xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-blue-300 to-cyan-200">
+                  ATTENDANCE
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400 -mt-0.5">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-sky-300/75 -mt-0.5">
                   Smart Portal
                 </span>
               </div>
@@ -777,8 +774,8 @@ const openCamera = useCallback(async (action) => {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all ${
                   isActive
-                    ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-600/30"
-                    : "text-slate-400 hover:text-white hover:bg-white/5"
+                    ? "bg-gradient-to-r from-[#1d4ed8] to-[#0284c7] text-white shadow-lg shadow-blue-950/70"
+                    : "text-slate-400 hover:text-white hover:bg-[#0d2144]"
                 } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
                 title={sidebarCollapsed ? item.label : undefined}
               >
@@ -790,7 +787,7 @@ const openCamera = useCallback(async (action) => {
         </nav>
 
         {/* Sidebar Footer: Settings & Logout */}
-        <div className="p-3 border-t border-white/5 space-y-1">
+        <div className="p-3 border-t border-[#17305c] space-y-1">
           <button
             onClick={() => {
               setActiveTab("settings");
@@ -798,8 +795,8 @@ const openCamera = useCallback(async (action) => {
             }}
             className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
               activeTab === "settings"
-                ? "bg-purple-600/20 text-purple-300 border border-purple-500/30"
-                : "text-slate-400 hover:text-white hover:bg-white/5"
+                ? "bg-sky-500/15 text-sky-300 border border-sky-400/30"
+                : "text-slate-400 hover:text-white hover:bg-[#0d2144]"
             } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
             title={sidebarCollapsed ? "Settings" : undefined}
           >
@@ -821,21 +818,21 @@ const openCamera = useCallback(async (action) => {
       </aside>
 
       {/* Main Content Area Beside Sidebar */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* Sticky Header matching Mockup */}
-        <header className="h-20 shrink-0 border-b border-indigo-100/60 bg-white/80 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 z-20">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden bg-[#061126]">
+        {/* Sticky Header */}
+        <header className="h-20 shrink-0 border-b border-[#17305c] bg-[#07132a]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 z-20">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
+              className="lg:hidden p-2 rounded-xl border border-[#1f3b6e] bg-[#0b1933] text-slate-200 hover:bg-[#132952]"
             >
               <Menu size={20} />
             </button>
             <div>
-              <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
+              <h1 className="text-lg font-bold text-white sm:text-xl">
                 {getGreeting()},{user?.name ? ` ${user.name}` : ""} 👋
               </h1>
-              <p className="text-xs text-slate-500">Have a productive day!</p>
+              <p className="text-xs text-slate-400">Have a productive day!</p>
             </div>
           </div>
 
@@ -847,14 +844,14 @@ const openCamera = useCallback(async (action) => {
                 onClick={toggleSimulateWorkday}
                 className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition border shadow-xs ${
                   simulateWorkday
-                    ? "bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700"
-                    : "bg-white text-purple-700 border-purple-300 hover:bg-purple-50"
+                    ? "bg-emerald-600 text-white border-emerald-500 hover:bg-emerald-500"
+                    : "bg-[#0b1933] text-sky-300 border-sky-400/30 hover:bg-[#132952]"
                 }`}
                 title="Toggle Sunday Workday Simulation"
               >
                 <span
                   className={`h-2.5 w-2.5 rounded-full ${
-                    simulateWorkday ? "bg-white animate-pulse" : "bg-purple-500"
+                    simulateWorkday ? "bg-white animate-pulse" : "bg-sky-400"
                   }`}
                 />
                 <span className="hidden sm:inline">
@@ -870,28 +867,28 @@ const openCamera = useCallback(async (action) => {
             <button
               onClick={loadData}
               disabled={loading}
-              className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-50 transition"
+              className="p-2.5 rounded-xl border border-[#1f3b6e] bg-[#0b1933] text-slate-300 hover:bg-[#132952] hover:text-white disabled:opacity-50 transition"
               title="Refresh attendance records"
             >
-              <RefreshCw size={16} className={loading ? "animate-spin text-blue-600" : ""} />
+              <RefreshCw size={16} className={loading ? "animate-spin text-sky-400" : ""} />
             </button>
 
             {/* Notification Bell */}
             <div className="relative">
               <button
-                className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition"
+                className="p-2.5 rounded-xl border border-[#1f3b6e] bg-[#0b1933] text-slate-300 hover:bg-[#132952] hover:text-white transition"
                 title="Notifications"
               >
                 <Bell size={16} />
               </button>
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-sky-400 ring-2 ring-[#07132a]" />
             </div>
 
             {/* Date & Live Clock Card */}
-            <div className="hidden md:flex items-center gap-2.5 rounded-2xl border border-indigo-100/80 bg-white px-3.5 py-2 shadow-xs">
-              <Calendar size={16} className="text-indigo-600 shrink-0" />
+            <div className="hidden md:flex items-center gap-2.5 rounded-2xl border border-[#1a3461] bg-[#0b1933] px-3.5 py-2 shadow-xs">
+              <Calendar size={16} className="text-sky-400 shrink-0" />
               <div className="text-right leading-tight">
-                <p className="text-xs font-bold text-slate-800">
+                <p className="text-xs font-bold text-slate-100">
                   {currentTime.toLocaleDateString("en-IN", {
                     weekday: "short",
                     day: "numeric",
@@ -899,7 +896,7 @@ const openCamera = useCallback(async (action) => {
                     year: "numeric",
                   })}
                 </p>
-                <p className="font-mono text-[11px] font-semibold text-indigo-600">
+                <p className="font-mono text-[11px] font-semibold text-sky-300">
                   {currentTime.toLocaleTimeString("en-IN", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -913,16 +910,16 @@ const openCamera = useCallback(async (action) => {
             {/* User Profile Pill */}
             <div
               onClick={() => setActiveTab("profile")}
-              className="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 pr-3 shadow-xs cursor-pointer hover:border-indigo-300 transition"
+              className="flex items-center gap-2.5 rounded-2xl border border-[#1a3461] bg-[#0b1933] p-1.5 pr-3 shadow-xs cursor-pointer hover:border-sky-400/50 transition"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 font-bold text-xs text-white shadow-sm">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#1d4ed8] to-[#0284c7] font-bold text-xs text-white shadow-sm">
                 {getInitials(user?.name)}
               </div>
               <div className="hidden sm:block text-left leading-tight">
-                <p className="text-xs font-bold text-slate-900 truncate max-w-[110px]">
+                <p className="text-xs font-bold text-white truncate max-w-[110px]">
                   {user?.name || "Employee"}
                 </p>
-                <p className="text-[10px] text-slate-500 capitalize">{user?.role || "Employee"}</p>
+                <p className="text-[10px] text-sky-300/80 capitalize">{user?.role || "Employee"}</p>
               </div>
             </div>
           </div>
@@ -933,8 +930,8 @@ const openCamera = useCallback(async (action) => {
           <div className="mx-auto max-w-6xl">
             {/* Global Alerts */}
             {error && (
-              <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-xs">
-                <AlertCircle size={20} className="shrink-0 text-red-600 mt-0.5" />
+              <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200 shadow-xs">
+                <AlertCircle size={20} className="shrink-0 text-red-300 mt-0.5" />
                 <div className="flex-1">
                   <p className="font-semibold">Notice</p>
                   <p>{error}</p>
@@ -943,8 +940,8 @@ const openCamera = useCallback(async (action) => {
             )}
 
             {message && (
-              <div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 shadow-xs">
-                <CheckCircle2 size={20} className="shrink-0 text-emerald-600 mt-0.5" />
+              <div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-200 shadow-xs">
+                <CheckCircle2 size={20} className="shrink-0 text-emerald-300 mt-0.5" />
                 <div className="flex-1">
                   <p className="font-semibold">Success</p>
                   <p>{message}</p>
@@ -954,14 +951,14 @@ const openCamera = useCallback(async (action) => {
 
             {/* Sunday Weekly Off & Simulation Banners */}
             {isSundayToday() && !simulateWorkday && (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-purple-200/90 bg-gradient-to-r from-purple-50 via-indigo-50/50 to-purple-50 p-5 text-sm text-purple-950 shadow-sm">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-sky-400/30 bg-[#0b1933] p-5 text-sm text-slate-200 shadow-sm">
                 <div className="flex items-center gap-3.5">
-                  <div className="rounded-2xl bg-purple-100 p-2.5 text-purple-700">
+                  <div className="rounded-2xl bg-sky-500/15 p-2.5 text-sky-300">
                     <CalendarOff size={24} />
                   </div>
                   <div>
-                    <p className="font-bold text-base text-purple-900">Weekly Off Today (Sunday)</p>
-                    <p className="text-xs text-purple-700 mt-0.5">
+                    <p className="font-bold text-base text-white">Weekly Off Today (Sunday)</p>
+                    <p className="text-xs text-slate-400 mt-0.5">
                       Regular employee check-in is locked on Sundays. To test check-in, working timer, lunch, and check-out today, enable Workday Simulation.
                     </p>
                   </div>
@@ -969,7 +966,7 @@ const openCamera = useCallback(async (action) => {
                 <button
                   type="button"
                   onClick={toggleSimulateWorkday}
-                  className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-purple-600/30 transition hover:bg-purple-700 active:scale-95"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#0284c7] px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/60 transition hover:brightness-110 active:scale-95"
                 >
                   ⚡ Unlock Actions (Simulate Workday)
                 </button>
@@ -977,19 +974,19 @@ const openCamera = useCallback(async (action) => {
             )}
 
             {isSundayToday() && simulateWorkday && (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-emerald-50 p-5 text-sm text-emerald-950 shadow-sm">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-emerald-400/30 bg-emerald-500/10 p-5 text-sm text-emerald-100 shadow-sm">
                 <div className="flex items-center gap-3.5">
-                  <div className="rounded-2xl bg-emerald-100 p-2.5 text-emerald-700">
+                  <div className="rounded-2xl bg-emerald-500/20 p-2.5 text-emerald-300">
                     <Sparkles size={24} />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-base text-emerald-900">Workday Simulation Active</span>
-                      <span className="rounded-full bg-emerald-200/80 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                      <span className="font-bold text-base text-white">Workday Simulation Active</span>
+                      <span className="rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-200">
                         TESTING UNLOCKED
                       </span>
                     </div>
-                    <p className="text-xs text-emerald-700 mt-0.5">
+                    <p className="text-xs text-emerald-200/80 mt-0.5">
                       Sunday restrictions are temporarily bypassed. Check In, Lunch, Check Out, and working timer are operating as a standard workday.
                     </p>
                   </div>
@@ -997,7 +994,7 @@ const openCamera = useCallback(async (action) => {
                 <button
                   type="button"
                   onClick={toggleSimulateWorkday}
-                  className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100/70"
+                  className="rounded-xl border border-emerald-400/30 bg-[#0b1933] px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
                 >
                   Revert to Sunday Off
                 </button>
@@ -1007,16 +1004,16 @@ const openCamera = useCallback(async (action) => {
             {/* TAB 1: DASHBOARD VIEW */}
             {activeTab === "dashboard" && (
               <>
-                {/* Welcome Card matching Mockup */}
-                <section className="relative mb-6 overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 p-6 text-white shadow-xl shadow-indigo-500/20 sm:p-8">
+                {/* Welcome Card */}
+                <section className="relative mb-6 overflow-hidden rounded-3xl border border-[#1f3b6e] bg-gradient-to-r from-[#0b1e42] via-[#12336b] to-[#0a4c86] p-6 text-white shadow-xl shadow-[#020814]/60 sm:p-8">
                   <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-md">
+                        <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-md">
                           EMPLOYEE WORKSPACE
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border border-white/30 px-3 py-0.5 text-xs font-bold bg-white/10 backdrop-blur-md`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3 py-0.5 text-xs font-bold bg-white/10 backdrop-blur-md`}
                         >
                           <span className="h-2 w-2 rounded-full bg-emerald-400" />
                           {attendanceState.label}
@@ -1030,19 +1027,10 @@ const openCamera = useCallback(async (action) => {
                       <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-3xl">
                         Welcome back{user?.name ? `, ${user.name}` : ""} 👋
                       </h2>
-                      <p className="mt-1 text-sm text-indigo-100">
+                      <p className="mt-1 text-sm text-sky-100/90">
                         Employee ID: <strong className="text-white">{user?.employeeId || "—"}</strong> | Department:{" "}
                         <span className="text-white font-medium">{user?.department || "General"}</span>
                       </p>
-                    </div>
-
-                    {/* YUNIFY Branding Logo Badge on the right */}
-                    <div className="hidden sm:flex items-center gap-3 rounded-2xl bg-white/10 p-3.5 backdrop-blur-md border border-white/20">
-                      <img
-                        src="/yunify-logo.png"
-                        alt="YUNIFY"
-                        className="h-12 w-auto object-contain drop-shadow"
-                      />
                     </div>
                   </div>
                 </section>
@@ -1050,18 +1038,18 @@ const openCamera = useCallback(async (action) => {
                 {/* 4 Metric / Timer Cards */}
                 <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {/* Working Timer */}
-                  <div className="relative overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 p-5 shadow-md shadow-indigo-100/30 backdrop-blur-xs">
+                  <div className="relative overflow-hidden rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-5 shadow-lg shadow-[#020814]/50 backdrop-blur-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-blue-600">Working Timer</span>
-                      <div className="rounded-xl bg-blue-50 p-2 text-blue-600">
+                      <span className="text-xs font-bold uppercase tracking-wider text-sky-300">Working Timer</span>
+                      <div className="rounded-xl bg-sky-500/15 p-2 text-sky-300">
                         <Clock size={18} />
                       </div>
                     </div>
                     <div className="mt-3">
-                      <p className="font-mono text-3xl font-extrabold tracking-tight text-slate-900">
+                      <p className="font-mono text-3xl font-extrabold tracking-tight text-white">
                         {formatDuration(workingSeconds)}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-400">
                         {checkedOut
                           ? "Shift Completed"
                           : onLunchNow
@@ -1075,33 +1063,33 @@ const openCamera = useCallback(async (action) => {
 
                   {/* Lunch Break Timer */}
                   <div
-                    className={`relative overflow-hidden rounded-3xl border p-5 shadow-md backdrop-blur-xs ${
+                    className={`relative overflow-hidden rounded-3xl border p-5 shadow-lg backdrop-blur-xs ${
                       isLunchOverBreak
-                        ? "border-red-200 bg-red-50/90 shadow-red-100/30"
-                        : "border-indigo-100/70 bg-white/95 shadow-indigo-100/30"
+                        ? "border-red-400/35 bg-red-500/10 shadow-[#020814]/50"
+                        : "border-[#1a3461] bg-[#0b1933]/95 shadow-[#020814]/50"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
                         className={`text-xs font-bold uppercase tracking-wider ${
-                          isLunchOverBreak ? "text-red-600" : "text-amber-600"
+                          isLunchOverBreak ? "text-red-300" : "text-amber-300"
                         }`}
                       >
                         Lunch Break
                       </span>
-                      <div className={`rounded-xl p-2 ${isLunchOverBreak ? "bg-red-100 text-red-600" : "bg-amber-50 text-amber-600"}`}>
+                      <div className={`rounded-xl p-2 ${isLunchOverBreak ? "bg-red-500/20 text-red-300" : "bg-amber-500/15 text-amber-300"}`}>
                         <Hourglass size={18} className={isLunchOverBreak ? "animate-spin" : ""} />
                       </div>
                     </div>
                     <div className="mt-3">
                       <p
                         className={`font-mono text-3xl font-extrabold tracking-tight ${
-                          isLunchOverBreak ? "text-red-700" : "text-slate-900"
+                          isLunchOverBreak ? "text-red-200" : "text-white"
                         }`}
                       >
                         {onLunchNow ? formatDuration(lunchRemainingSeconds) : `${lunchMinutesUsed} min`}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-400">
                         {onLunchNow
                           ? isLunchOverBreak
                             ? "Target 60 min exceeded!"
@@ -1114,16 +1102,16 @@ const openCamera = useCallback(async (action) => {
                   </div>
 
                   {/* Check-In Time */}
-                  <div className="rounded-3xl border border-indigo-100/70 bg-white/95 p-5 shadow-md shadow-indigo-100/30 backdrop-blur-xs">
+                  <div className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-5 shadow-lg shadow-[#020814]/50 backdrop-blur-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Check-In Time</span>
-                      <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Check-In Time</span>
+                      <div className="rounded-xl bg-emerald-500/15 p-2 text-emerald-300">
                         <LogIn size={18} />
                       </div>
                     </div>
                     <div className="mt-3">
-                      <p className="text-2xl font-bold text-slate-900">{formatTime(todayRecord?.checkIn)}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="text-2xl font-bold text-white">{formatTime(todayRecord?.checkIn)}</p>
+                      <p className="mt-1 text-xs text-slate-400">
                         {todayRecord?.checkIn
                           ? isLateArrivalIST(todayRecord.checkIn)
                             ? "Late Coming (After 10:15 AM)"
@@ -1134,16 +1122,16 @@ const openCamera = useCallback(async (action) => {
                   </div>
 
                   {/* Check-Out Time */}
-                  <div className="rounded-3xl border border-indigo-100/70 bg-white/95 p-5 shadow-md shadow-indigo-100/30 backdrop-blur-xs">
+                  <div className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-5 shadow-lg shadow-[#020814]/50 backdrop-blur-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Check-Out Time</span>
-                      <div className="rounded-xl bg-pink-50 p-2 text-pink-600">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Check-Out Time</span>
+                      <div className="rounded-xl bg-blue-500/15 p-2 text-blue-300">
                         <LogOut size={18} />
                       </div>
                     </div>
                     <div className="mt-3">
-                      <p className="text-2xl font-bold text-slate-900">{formatTime(todayRecord?.checkOut)}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="text-2xl font-bold text-white">{formatTime(todayRecord?.checkOut)}</p>
+                      <p className="mt-1 text-xs text-slate-400">
                         {checkedOut ? "Shift closed for the day" : "Available at end of shift"}
                       </p>
                     </div>
@@ -1151,16 +1139,16 @@ const openCamera = useCallback(async (action) => {
                 </section>
 
                 {/* Attendance Action Cards */}
-                <section className="mb-8 rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30 backdrop-blur-xs sm:p-8">
+                <section className="mb-8 rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50 backdrop-blur-xs sm:p-8">
                   <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-lg font-bold text-slate-900">Attendance Actions</h3>
-                      <p className="text-xs text-slate-500">
+                      <h3 className="text-lg font-bold text-white">Attendance Actions</h3>
+                      <p className="text-xs text-slate-400">
                         Camera photo verification is performed with each attendance action.
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 rounded-xl bg-indigo-50/60 px-3.5 py-1.5 text-xs text-indigo-700 border border-indigo-100">
-                      <ShieldCheck size={16} className="text-indigo-600" />
+                    <div className="flex items-center gap-2 rounded-xl border border-sky-400/25 bg-[#0f2447] px-3.5 py-1.5 text-xs text-sky-300">
+                      <ShieldCheck size={16} className="text-sky-300" />
                       <span className="font-semibold">Biometric Photo Verification Enabled</span>
                     </div>
                   </div>
@@ -1179,24 +1167,24 @@ const openCamera = useCallback(async (action) => {
                           }}
                           className={`group relative flex flex-col justify-between rounded-2xl p-5 text-left transition duration-200 active:scale-[0.98] border ${
                             item.disabled
-                              ? "bg-slate-50/90 text-slate-500 border-slate-200/80 cursor-not-allowed shadow-xs"
+                              ? "bg-[#08142b] text-slate-500 border-[#17305c] cursor-not-allowed shadow-xs"
                               : `${item.bgActive} border-transparent shadow-md hover:shadow-lg`
                           }`}
                         >
                           <div>
                             <div
                               className={`mb-4 inline-flex rounded-xl p-3 ${
-                                item.disabled ? "bg-slate-200/70 text-slate-600" : "bg-white/20 text-white"
+                                item.disabled ? "bg-[#0f2244] text-slate-500" : "bg-white/20 text-white"
                               }`}
                             >
                               <Icon size={24} />
                             </div>
                             <div className="flex items-center justify-between gap-2">
-                              <h4 className={`text-base font-bold ${item.disabled ? "text-slate-700" : "text-white"}`}>
+                              <h4 className={`text-base font-bold ${item.disabled ? "text-slate-400" : "text-white"}`}>
                                 {item.title}
                               </h4>
                               {item.disabled && (
-                                <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                                <span className="rounded-full bg-[#0f2244] px-2 py-0.5 text-[10px] font-bold text-slate-400">
                                   Locked
                                 </span>
                               )}
@@ -1211,27 +1199,27 @@ const openCamera = useCallback(async (action) => {
                   </div>
 
                   {checkedOut && (
-                    <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-center text-sm font-semibold text-emerald-800">
+                    <div className="mt-6 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-center text-sm font-semibold text-emerald-200">
                       🎉 Today's attendance has been completed and safely logged in the database.
                     </div>
                   )}
                 </section>
 
                 {/* Attendance History Preview */}
-                <section className="overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 shadow-md shadow-indigo-100/30 backdrop-blur-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-6">
+                <section className="overflow-hidden rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 shadow-lg shadow-[#020814]/50 backdrop-blur-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#17305c] p-6">
                     <div className="flex items-center gap-3">
-                      <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700">
+                      <div className="rounded-xl bg-sky-500/15 p-2.5 text-sky-300">
                         <History size={20} />
                       </div>
                       <div>
-                        <h3 className="text-base font-bold text-slate-900 sm:text-lg">Recent Attendance Records</h3>
-                        <p className="text-xs text-slate-500">Live attendance ledger from MongoDB</p>
+                        <h3 className="text-base font-bold text-white sm:text-lg">Recent Attendance Records</h3>
+                        <p className="text-xs text-slate-400">Live attendance ledger from MongoDB</p>
                       </div>
                     </div>
                     <button
                       onClick={() => setActiveTab("history")}
-                      className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition"
+                      className="text-xs font-bold text-sky-400 hover:text-sky-300 transition"
                     >
                       View All Records →
                     </button>
@@ -1239,7 +1227,7 @@ const openCamera = useCallback(async (action) => {
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                      <thead className="bg-[#08142b] text-xs uppercase tracking-wider text-slate-400">
                         <tr>
                           <th className="px-6 py-4 font-semibold">Date</th>
                           <th className="px-6 py-4 font-semibold">Check In</th>
@@ -1250,27 +1238,27 @@ const openCamera = useCallback(async (action) => {
                           <th className="px-6 py-4 font-semibold">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-[#17305c]">
                         {records.slice(0, 5).map((r) => {
                           return (
-                            <tr key={r._id || `${r.date}-${r.checkIn}`} className="hover:bg-slate-50/80 transition">
-                              <td className="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{r.date || "—"}</td>
-                              <td className="whitespace-nowrap px-6 py-4 text-slate-600">
+                            <tr key={r._id || `${r.date}-${r.checkIn}`} className="hover:bg-[#0f2244]/60 transition">
+                              <td className="whitespace-nowrap px-6 py-4 font-semibold text-white">{r.date || "—"}</td>
+                              <td className="whitespace-nowrap px-6 py-4 text-slate-300">
                                 <div className="flex items-center gap-1.5">
                                   <span>{formatTime(r.checkIn)}</span>
                                   {isLateArrivalIST(r.checkIn) && (
-                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                                       Late Coming
                                     </span>
                                   )}
                                 </div>
                               </td>
-                              <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatTime(r.lunchStart)}</td>
-                              <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatTime(r.lunchEnd)}</td>
-                              <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatTime(r.checkOut)}</td>
-                              <td className="whitespace-nowrap px-6 py-4 text-slate-600">
+                              <td className="whitespace-nowrap px-6 py-4 text-slate-300">{formatTime(r.lunchStart)}</td>
+                              <td className="whitespace-nowrap px-6 py-4 text-slate-300">{formatTime(r.lunchEnd)}</td>
+                              <td className="whitespace-nowrap px-6 py-4 text-slate-300">{formatTime(r.checkOut)}</td>
+                              <td className="whitespace-nowrap px-6 py-4 text-slate-300">
                                 {r.lunchMinutes ? (
-                                  <span className={r.overBreak ? "font-bold text-red-600" : ""}>
+                                  <span className={r.overBreak ? "font-bold text-red-300" : ""}>
                                     {r.lunchMinutes} min {r.overBreak && "(Over limit)"}
                                   </span>
                                 ) : (
@@ -1281,12 +1269,12 @@ const openCamera = useCallback(async (action) => {
                                 <span
                                   className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
                                     r.lunchStart && !r.lunchEnd
-                                      ? "bg-amber-100 text-amber-800"
+                                      ? "bg-amber-500/15 text-amber-300"
                                       : r.checkIn
-                                      ? "bg-emerald-100 text-emerald-800"
+                                      ? "bg-emerald-500/15 text-emerald-300"
                                       : r.status === "leave"
-                                      ? "bg-blue-100 text-blue-800"
-                                      : "bg-slate-100 text-slate-600"
+                                      ? "bg-sky-500/15 text-sky-300"
+                                      : "bg-[#0f2244] text-slate-400"
                                   }`}
                                 >
                                   {r.lunchStart && !r.lunchEnd
@@ -1321,20 +1309,20 @@ const openCamera = useCallback(async (action) => {
             {(activeTab === "attendance" || activeTab === "history") && (
               <>
                 {activeTab === "attendance" && (
-                  <section className="mb-6 rounded-3xl border border-indigo-100/70 bg-white/95 p-5 shadow-md shadow-indigo-100/30 sm:p-6">
+                  <section className="mb-6 rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-5 shadow-lg shadow-[#020814]/50 sm:p-6">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h2 className="text-lg font-bold text-slate-900 sm:text-xl">My Attendance Calendar</h2>
-                        <p className="mt-1 text-xs text-slate-500">Your monthly attendance overview</p>
+                        <h2 className="text-lg font-bold text-white sm:text-xl">My Attendance Calendar</h2>
+                        <p className="mt-1 text-xs text-slate-400">Your monthly attendance overview</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button type="button" onClick={() => setCalendarMonth(new Date(calendarYear, calendarMonthIndex - 1, 1))} className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50" aria-label="Previous month">
+                        <button type="button" onClick={() => setCalendarMonth(new Date(calendarYear, calendarMonthIndex - 1, 1))} className="rounded-xl border border-[#1f3b6e] bg-[#061024] p-2 text-slate-300 transition hover:bg-[#0f2244]" aria-label="Previous month">
                           <ChevronLeft size={18} />
                         </button>
-                        <span className="min-w-32 text-center text-sm font-bold text-slate-800">
+                        <span className="min-w-32 text-center text-sm font-bold text-white">
                           {calendarMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
                         </span>
-                        <button type="button" onClick={() => setCalendarMonth(new Date(calendarYear, calendarMonthIndex + 1, 1))} className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50" aria-label="Next month">
+                        <button type="button" onClick={() => setCalendarMonth(new Date(calendarYear, calendarMonthIndex + 1, 1))} className="rounded-xl border border-[#1f3b6e] bg-[#061024] p-2 text-slate-300 transition hover:bg-[#0f2244]" aria-label="Next month">
                           <ChevronRight size={18} />
                         </button>
                       </div>
@@ -1346,7 +1334,7 @@ const openCamera = useCallback(async (action) => {
 
                     <div className="grid grid-cols-7 gap-2">
                       {calendarCells.map((day, index) => {
-                        if (!day) return <div key={`empty-${index}`} className="min-h-16 rounded-xl bg-slate-50/60 sm:min-h-20" />;
+                        if (!day) return <div key={`empty-${index}`} className="min-h-16 rounded-xl bg-[#071226]/60 sm:min-h-20" />;
                         const dateKey = getCalendarDateKey(day);
                         const record = attendanceByDate[dateKey];
                         const dayEvents = eventsByDate[dateKey] || [];
@@ -1365,21 +1353,21 @@ const openCamera = useCallback(async (action) => {
                           ? "Absent"
                           : "";
                         const statusClass = holiday
-                          ? "border-purple-200 bg-purple-50 text-purple-800"
+                          ? "border-cyan-400/35 bg-cyan-500/15 text-cyan-200"
                           : record?.checkIn
-                          ? "border-blue-200 bg-blue-50 text-blue-700"
+                          ? "border-sky-400/35 bg-sky-500/15 text-sky-200"
                           : isLeave
-                          ? "border-amber-200 bg-amber-50 text-amber-800"
+                          ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
                           : attendanceLabel === "Absent"
-                          ? "border-red-200 bg-red-50 text-red-700"
-                          : "border-slate-100 bg-white text-slate-500";
+                          ? "border-red-400/35 bg-red-500/15 text-red-200"
+                          : "border-[#1a3461] bg-[#08142b] text-slate-400";
                         const tooltipParts = [
                           attendanceLabel,
                           ...dayEvents.map((event) => `${event.type || "Event"}: ${event.title || event.name || "Untitled"}`),
                           record?.checkIn ? `Check in: ${formatTime(record.checkIn)}` : "",
                         ].filter(Boolean);
                         return (
-                          <div key={dateKey} className={`flex min-h-20 flex-col items-center justify-center gap-0.5 rounded-xl border p-1.5 sm:min-h-24 ${statusClass} ${isToday ? "ring-2 ring-indigo-500 ring-offset-1" : ""}`} title={tooltipParts.join(" • ") || "No attendance record"}>
+                          <div key={dateKey} className={`flex min-h-20 flex-col items-center justify-center gap-0.5 rounded-xl border p-1.5 sm:min-h-24 ${statusClass} ${isToday ? "ring-2 ring-sky-400 ring-offset-1 ring-offset-[#0b1933]" : ""}`} title={tooltipParts.join(" • ") || "No attendance record"}>
                             <span className="text-sm font-bold">{day}</span>
                             {attendanceLabel && <span className="text-[9px] font-extrabold sm:text-[10px]">{attendanceLabel}</span>}
                             {dayEvents.map((event, eventIndex) => {
@@ -1387,7 +1375,7 @@ const openCamera = useCallback(async (action) => {
                               return (
                                 <span
                                   key={event._id || `${dateKey}-${eventIndex}`}
-                                  className={`max-w-full truncate text-[8px] font-bold sm:text-[9px] ${isHoliday ? "text-purple-700" : "text-indigo-700"}`}
+                                  className={`max-w-full truncate text-[8px] font-bold sm:text-[9px] ${isHoliday ? "text-cyan-300" : "text-sky-300"}`}
                                 >
                                   {isHoliday ? "Holiday" : (event.title || event.name || "Event")}
                                 </span>
@@ -1398,45 +1386,45 @@ const openCamera = useCallback(async (action) => {
                       })}
                     </div>
 
-                    <div className="mt-5 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
-                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Present</span>
-                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> Absent</span>
-                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-purple-500" /> Holiday</span>
-                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-indigo-500" /> Event</span>
+                    <div className="mt-5 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-300">
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> Present</span>
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-400" /> Absent</span>
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400" /> Holiday</span>
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-400" /> Event</span>
                     </div>
                   </section>
                 )}
 
-                <section className="overflow-hidden rounded-3xl border border-indigo-100/70 bg-white/95 shadow-md shadow-indigo-100/30 backdrop-blur-xs">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-6">
+                <section className="overflow-hidden rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 shadow-lg shadow-[#020814]/50 backdrop-blur-xs">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#17305c] p-6">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">
+                    <h2 className="text-xl font-bold text-white">
                       {activeTab === "attendance" ? "Attendance Ledger" : "Complete Attendance History"}
                     </h2>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-slate-400 mt-1">
                       Historical attendance and break timestamps logged in MongoDB
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                      <Search size={15} className="text-slate-400" />
+                    <div className="flex items-center gap-2 rounded-xl border border-[#1f3b6e] bg-[#061024] px-3 py-2 text-xs">
+                      <Search size={15} className="text-sky-400" />
                       <input
                         value={searchHistory}
                         onChange={(e) => setSearchHistory(e.target.value)}
                         placeholder="Search date or status..."
-                        className="bg-transparent outline-none w-36 sm:w-48 text-slate-800"
+                        className="bg-transparent outline-none w-36 sm:w-48 text-white placeholder:text-slate-500"
                       />
                     </div>
-                    <span className="text-xs font-semibold text-slate-500">
-                      Total: <strong>{filteredRecords.length}</strong>
+                    <span className="text-xs font-semibold text-slate-400">
+                      Total: <strong className="text-white">{filteredRecords.length}</strong>
                     </span>
                   </div>
                 </div>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                    <thead className="bg-[#08142b] text-xs uppercase tracking-wider text-slate-400">
                       <tr>
                         <th className="px-6 py-4 font-semibold">Date</th>
                         <th className="px-6 py-4 font-semibold">Check In</th>
@@ -1447,27 +1435,27 @@ const openCamera = useCallback(async (action) => {
                         <th className="px-6 py-4 font-semibold">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#17305c]">
                       {filteredRecords.map((r) => {
                         return (
-                          <tr key={r._id || `${r.date}-${r.checkIn}`} className="hover:bg-slate-50/80 transition">
-                            <td className="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{r.date || "—"}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-slate-600">
+                          <tr key={r._id || `${r.date}-${r.checkIn}`} className="hover:bg-[#0f2244]/60 transition">
+                            <td className="whitespace-nowrap px-6 py-4 font-semibold text-white">{r.date || "—"}</td>
+                            <td className="whitespace-nowrap px-6 py-4 text-slate-300">
                               <div className="flex items-center gap-1.5">
                                 <span>{formatTime(r.checkIn)}</span>
                                 {isLateArrivalIST(r.checkIn) && (
-                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                                     Late Coming
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatTime(r.lunchStart)}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatTime(r.lunchEnd)}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatTime(r.checkOut)}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-slate-600">
+                            <td className="whitespace-nowrap px-6 py-4 text-slate-300">{formatTime(r.lunchStart)}</td>
+                            <td className="whitespace-nowrap px-6 py-4 text-slate-300">{formatTime(r.lunchEnd)}</td>
+                            <td className="whitespace-nowrap px-6 py-4 text-slate-300">{formatTime(r.checkOut)}</td>
+                            <td className="whitespace-nowrap px-6 py-4 text-slate-300">
                               {r.lunchMinutes ? (
-                                <span className={r.overBreak ? "font-bold text-red-600" : ""}>
+                                <span className={r.overBreak ? "font-bold text-red-300" : ""}>
                                   {r.lunchMinutes} mins {r.overBreak && "(Over 60m)"}
                                 </span>
                               ) : (
@@ -1478,12 +1466,12 @@ const openCamera = useCallback(async (action) => {
                               <span
                                 className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
                                   r.lunchStart && !r.lunchEnd
-                                    ? "bg-amber-100 text-amber-800"
+                                    ? "bg-amber-500/15 text-amber-300"
                                     : r.checkIn
-                                    ? "bg-emerald-100 text-emerald-800"
+                                    ? "bg-emerald-500/15 text-emerald-300"
                                     : r.status === "leave"
-                                    ? "bg-blue-100 text-blue-800"
-                                    : "bg-slate-100 text-slate-600"
+                                    ? "bg-sky-500/15 text-sky-300"
+                                    : "bg-[#0f2244] text-slate-400"
                                 }`}
                               >
                                 {r.lunchStart && !r.lunchEnd
@@ -1516,45 +1504,45 @@ const openCamera = useCallback(async (action) => {
 
             {/* TAB 3: MY PROFILE VIEW */}
             {activeTab === "profile" && (
-              <section className="rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30 backdrop-blur-xs sm:p-8">
-                <div className="flex flex-wrap items-center gap-6 border-b border-slate-100 pb-8">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 font-extrabold text-2xl text-white shadow-lg shadow-indigo-500/30">
+              <section className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50 backdrop-blur-xs sm:p-8">
+                <div className="flex flex-wrap items-center gap-6 border-b border-[#17305c] pb-8">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-[#1d4ed8] to-[#0284c7] font-extrabold text-2xl text-white shadow-lg shadow-blue-950/60">
                     {getInitials(user?.name)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-2xl font-black text-slate-900">{user?.name || "Employee"}</h2>
-                      <BadgeCheck className="text-blue-600" size={22} />
+                      <h2 className="text-2xl font-black text-white">{user?.name || "Employee"}</h2>
+                      <BadgeCheck className="text-sky-400" size={22} />
                     </div>
-                    <p className="text-sm text-slate-500 mt-0.5">
+                    <p className="text-sm text-slate-400 mt-0.5">
                       {user?.designation || "Staff Member"} • {user?.department || "General"}
                     </p>
-                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" /> Active Employee
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-0.5 text-xs font-bold text-emerald-300">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" /> Active Employee
                     </span>
                   </div>
                 </div>
 
                 <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Employee ID</span>
-                    <p className="mt-1 font-mono text-base font-bold text-slate-800">{user?.employeeId || "—"}</p>
+                    <p className="mt-1 font-mono text-base font-bold text-white">{user?.employeeId || "—"}</p>
                   </div>
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Email Address</span>
-                    <p className="mt-1 text-base font-bold text-slate-800">{user?.email || "—"}</p>
+                    <p className="mt-1 text-base font-bold text-white">{user?.email || "—"}</p>
                   </div>
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Department</span>
-                    <p className="mt-1 text-base font-bold text-slate-800">{user?.department || "General"}</p>
+                    <p className="mt-1 text-base font-bold text-white">{user?.department || "General"}</p>
                   </div>
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Role</span>
-                    <p className="mt-1 text-base font-bold text-slate-800 capitalize">{user?.role || "employee"}</p>
+                    <p className="mt-1 text-base font-bold text-white capitalize">{user?.role || "employee"}</p>
                   </div>
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5 sm:col-span-2">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5 sm:col-span-2">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Biometric Status</span>
-                    <p className="mt-1 text-sm font-semibold text-emerald-700 flex items-center gap-2">
+                    <p className="mt-1 text-sm font-semibold text-emerald-300 flex items-center gap-2">
                       <ShieldCheck size={18} /> Face Verification Baseline Configured
                     </p>
                   </div>
@@ -1564,52 +1552,52 @@ const openCamera = useCallback(async (action) => {
 
             {/* TAB 5: SETTINGS VIEW */}
             {activeTab === "settings" && (
-              <section className="rounded-3xl border border-indigo-100/70 bg-white/95 p-6 shadow-md shadow-indigo-100/30 backdrop-blur-xs sm:p-8">
-                <h2 className="text-xl font-bold text-slate-900 mb-2">Portal Settings & Policies</h2>
-                <p className="text-xs text-slate-500 mb-6">Workplace rules and configuration</p>
+              <section className="rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-6 shadow-lg shadow-[#020814]/50 backdrop-blur-xs sm:p-8">
+                <h2 className="text-xl font-bold text-white mb-2">Portal Settings & Policies</h2>
+                <p className="text-xs text-slate-400 mb-6">Workplace rules and configuration</p>
 
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-5 flex items-center justify-between">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5 flex items-center justify-between gap-3">
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800">Office Working Hours</h4>
-                      <p className="text-xs text-slate-500">Configured shift timing for all regular employees</p>
+                      <h4 className="font-bold text-sm text-white">Office Working Hours</h4>
+                      <p className="text-xs text-slate-400">Configured shift timing for all regular employees</p>
                     </div>
-                    <span className="rounded-xl bg-blue-100 px-3 py-1 font-mono text-xs font-bold text-blue-800">
+                    <span className="rounded-xl border border-sky-400/25 bg-sky-500/15 px-3 py-1 font-mono text-xs font-bold text-sky-300">
                       10:00 AM – 07:00 PM IST
                     </span>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-5 flex items-center justify-between">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5 flex items-center justify-between gap-3">
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800">Lunch Break Policy</h4>
-                      <p className="text-xs text-slate-500">Maximum daily allowed lunch break without penalty</p>
+                      <h4 className="font-bold text-sm text-white">Lunch Break Policy</h4>
+                      <p className="text-xs text-slate-400">Maximum daily allowed lunch break without penalty</p>
                     </div>
-                    <span className="rounded-xl bg-amber-100 px-3 py-1 font-mono text-xs font-bold text-amber-800">
+                    <span className="rounded-xl border border-amber-400/25 bg-amber-500/15 px-3 py-1 font-mono text-xs font-bold text-amber-300">
                       60 Minutes Target
                     </span>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-5 flex items-center justify-between">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5 flex items-center justify-between gap-3">
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800">Weekly Off Policy</h4>
-                      <p className="text-xs text-slate-500">Regular employees cannot check in on Sundays</p>
+                      <h4 className="font-bold text-sm text-white">Weekly Off Policy</h4>
+                      <p className="text-xs text-slate-400">Regular employees cannot check in on Sundays</p>
                     </div>
-                    <span className="rounded-xl bg-purple-100 px-3 py-1 text-xs font-bold text-purple-800">
+                    <span className="rounded-xl border border-cyan-400/25 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-300">
                       Sunday Off
                     </span>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-5 flex items-center justify-between">
+                  <div className="rounded-2xl border border-[#1a3461] bg-[#08142b] p-5 flex items-center justify-between gap-3">
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800">Sunday Workday Simulation</h4>
-                      <p className="text-xs text-slate-500">Bypass Sunday lock for development and presentation testing</p>
+                      <h4 className="font-bold text-sm text-white">Sunday Workday Simulation</h4>
+                      <p className="text-xs text-slate-400">Bypass Sunday lock for development and presentation testing</p>
                     </div>
                     <button
                       onClick={toggleSimulateWorkday}
                       className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
                         simulateWorkday
-                          ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
-                          : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                          ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-500"
+                          : "bg-[#0f2447] text-slate-200 border border-[#1f3b6e] hover:bg-[#173466]"
                       }`}
                     >
                       {simulateWorkday ? "Testing Mode: ACTIVE" : "Testing Mode: OFF"}
@@ -1624,17 +1612,17 @@ const openCamera = useCallback(async (action) => {
 
       {/* Camera Verification Modal */}
       {cameraOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#020814]/85 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-[#1a3461] bg-[#0b1933] p-6 text-slate-100 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Live Camera Verification</h3>
-                <p className="text-xs text-slate-500">Look at the camera and keep your face in the frame.</p>
+                <h3 className="text-lg font-bold text-white">Live Camera Verification</h3>
+                <p className="text-xs text-slate-400">Look at the camera and keep your face in the frame.</p>
               </div>
               <button
                 aria-label="Close modal"
                 onClick={stopCamera}
-                className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-xl p-2 text-slate-400 transition hover:bg-[#132952] hover:text-white"
               >
                 <X size={20} />
               </button>
@@ -1651,43 +1639,43 @@ const openCamera = useCallback(async (action) => {
                               style={{ transform: "scaleX(1)" }}
                          />
               {!cameraReady && !cameraError && (
-                <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-xs text-slate-300">
-                  <RefreshCw size={18} className="mr-2 animate-spin text-blue-500" /> Connecting to camera...
+                <div className="absolute inset-0 flex items-center justify-center bg-[#040b1a]/85 text-xs text-slate-300">
+                  <RefreshCw size={18} className="mr-2 animate-spin text-sky-400" /> Connecting to camera...
                 </div>
               )}
             </div>
 
             {/* GPS Status Indicator (only shown for Check-In and Lunch Break, never Check-Out) */}
             {cameraAction !== "checkOut" && (
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+              <div className="mt-3 flex items-center justify-between rounded-xl border border-[#1a3461] bg-[#08142b] px-3 py-2 text-xs">
                 <div className="flex items-center gap-2">
                   <MapPin
                     size={16}
-                    className={currentCoords ? "text-emerald-600" : "animate-pulse text-amber-500"}
+                    className={currentCoords ? "text-emerald-400" : "animate-pulse text-amber-400"}
                   />
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-slate-200">
                     {cameraAction === "lunchStart" || cameraAction === "lunchEnd"
                       ? "Lunch Break Location:"
                       : "Check-In Location:"}
                   </span>
                 </div>
                 {currentCoords ? (
-                  <span className="font-mono font-bold text-emerald-700">
+                  <span className="font-mono font-bold text-emerald-300">
                     {currentCoords.latitude.toFixed(4)}°, {currentCoords.longitude.toFixed(4)}° (±
                     {Math.round(currentCoords.accuracy || 0)}m)
                   </span>
                 ) : locationStatus === "fetching" ? (
-                  <span className="font-medium text-amber-600">Detecting GPS location...</span>
+                  <span className="font-medium text-amber-300">Detecting GPS location...</span>
                 ) : locationStatus === "denied" ? (
-                  <span className="font-medium text-red-500">Location permission required</span>
+                  <span className="font-medium text-red-300">Location permission required</span>
                 ) : (
-                  <span className="text-slate-500">Ready to acquire position</span>
+                  <span className="text-slate-400">Ready to acquire position</span>
                 )}
               </div>
             )}
 
             {cameraError && (
-              <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div role="alert" className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-xs text-red-200">
                 {cameraError}
               </div>
             )}
@@ -1696,14 +1684,14 @@ const openCamera = useCallback(async (action) => {
               <button
                 onClick={stopCamera}
                 disabled={busy}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-xl border border-[#1f3b6e] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-[#132952] disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={captureAndSubmit}
                 disabled={!cameraReady || busy}
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-purple-600/30 transition hover:bg-purple-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#0284c7] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-950/60 transition hover:brightness-110 disabled:opacity-50"
               >
                 <Camera size={16} />
                 {busy ? "Verifying..." : "Verify & Continue"}

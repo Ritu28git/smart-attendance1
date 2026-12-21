@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_URL as API, readResponse } from "./apiConfig";
@@ -47,18 +46,18 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <h1 className="mb-2 text-2xl font-bold text-slate-800">
+    <div className="flex min-h-screen items-center justify-center bg-[#040b1a] px-4 text-slate-100">
+      <div className="w-full max-w-md rounded-3xl border border-[#1a3461] bg-[#0b1933]/95 p-8 shadow-2xl shadow-[#020814]/80">
+        <h1 className="mb-2 text-2xl font-bold text-white">
           Forgot Password?
         </h1>
 
-        <p className="mb-6 text-sm text-slate-600">
+        <p className="mb-6 text-sm text-slate-400">
           Enter your registered email. We will send you a password reset link.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-slate-200">
             Registered Email
 
             <input
@@ -68,18 +67,18 @@ export default function ForgotPassword() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
-              className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-indigo-500"
+              className="mt-2 w-full rounded-xl border border-[#1f3b6e] bg-[#061024] px-4 py-3 text-white outline-none placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
             />
           </label>
 
           {message && (
-            <p className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+            <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
               {message}
             </p>
           )}
 
           {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            <p className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">
               {error}
             </p>
           )}
@@ -87,15 +86,15 @@ export default function ForgotPassword() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#0284c7] px-4 py-3 font-semibold text-white shadow-lg shadow-blue-950/60 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Sending..." : "Send Reset Link"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-slate-400">
           Remember your password?{" "}
-          <Link to="/login" className="font-semibold text-indigo-600">
+          <Link to="/login" className="font-semibold text-sky-400 hover:text-sky-300 hover:underline">
             Back to Login
           </Link>
         </p>

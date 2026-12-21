@@ -286,4 +286,53 @@ test('Smart Office Attendance Backend End-to-End', async (t) => {
     assert.equal(dayOnTime?.late, false);
     assert.equal(dayLate?.late, true);
   });
+
+  await t.test('Super Admin can create another admin, update own Admin ID & password, and remove other admin', async () => {
+    const statusRes = await request(app).get('/api/auth/setup-status');
+    assert.equal(statusRes.statusCode, 200);
+    assert.equal(statusRes.body.needsAdminSetup, false);
+
+    const dbInfoRes = await request(app)
+      .get('/api/auth/db-info')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(dbInfoRes.statusCode, 200);
+    assert.equal(dbInfoRes.body.success, true);
+
+    const createRes = await request(app)
+      .post('/api/auth/admins')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Second Admin',
+        employeeId: 'ADM002',
+        email: 'admin2_test@example.com',
+        password: 'NewPass123',
+      });
+    assert.equal(createRes.statusCode, 201);
+    assert.equal(createRes.body.admin.employeeId, 'ADM002');
+    const secondAdminId = createRes.body.admin._id;
+
+    const updateRes = await request(app)
+      .put('/api/auth/admin/profile')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        currentPassword: adminCred.password,
+        name: 'Updated Admin',
+        employeeId: 'ADM_NEW',
+        email: adminCred.email,
+        newPassword: 'UpdatedPass99',
+      });
+    assert.equal(updateRes.statusCode, 200);
+    assert.equal(updateRes.body.user.employeeId, 'ADM_NEW');
+
+    const reloginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ employeeId: 'ADM_NEW', password: 'UpdatedPass99' });
+    assert.equal(reloginRes.statusCode, 200);
+    assert.ok(reloginRes.body.token);
+
+    const delRes = await request(app)
+      .delete(`/api/auth/admins/${secondAdminId}`)
+      .set('Authorization', `Bearer ${reloginRes.body.token}`);
+    assert.equal(delRes.statusCode, 200);
+  });
 });

@@ -2,6 +2,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const Branch = require("../models/Branch");
 const crypto = require("crypto");
@@ -10,6 +11,7 @@ const nodemailer = require("nodemailer");
 const {
   authenticate,
   adminOnly,
+  superAdminOnly,
   branchManagerOnly,
 } = require("../middleware/authMiddleware");
 
@@ -221,10 +223,10 @@ router.post("/reset-password/:token", async (req, res) => {
       });
     }
 
-    if (typeof password !== "string" || password.length < 12) {
+    if (typeof password !== "string" || password.length < 6) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 12 characters",
+        message: "Password must be at least 6 characters",
       });
     }
 
@@ -275,7 +277,22 @@ router.post("/reset-password/:token", async (req, res) => {
 
 
 // ==================== INITIAL ADMIN SETUP ====================
-// Use only for initial setup. Disable/remove after creating Admin.
+
+router.get("/setup-status", async (req, res) => {
+  try {
+    const adminExists = Boolean(await User.exists({ role: "admin" }));
+    return res.status(200).json({
+      success: true,
+      needsAdminSetup: !adminExists,
+    });
+  } catch (error) {
+    console.error("SETUP STATUS ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to check admin setup status",
+    });
+  }
+});
 
 router.post("/setup-admin", async (req, res) => {
   try {
@@ -302,11 +319,11 @@ router.post("/setup-admin", async (req, res) => {
       typeof name !== "string" || !name.trim() ||
       typeof employeeId !== "string" || !employeeId.trim() ||
       typeof email !== "string" || !email.trim() ||
-      typeof password !== "string" || password.length < 12
+      typeof password !== "string" || password.length < 6 || password.length > 128
     ) {
       return res.status(400).json({
         success: false,
-        message: "Enter name, employee ID, email, and a password of at least 12 characters",
+        message: "Enter name, admin ID, email, and a password of at least 6 characters",
       });
     }
 
@@ -373,6 +390,272 @@ router.post("/setup-admin", async (req, res) => {
 });
 
 
+// ==================== ADMIN SELF-MANAGEMENT ====================
+
+router.get("/db-info", authenticate, superAdminOnly, async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    databaseName: mongoose.connection?.name || "Unknown",
+    host: mongoose.connection?.host || "Unknown",
+    readyState: mongoose.connection?.readyState ?? 0,
+  });
+});
+
+router.get("/admins", authenticate, superAdminOnly, async (req, res) => {
+  try {
+    const admins = await User.find({ role: "admin" })
+      .select("name employeeId email isActive createdAt")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      admins,
+    });
+  } catch (error) {
+    console.error("FETCH ADMINS ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load admin accounts",
+    });
+  }
+});
+
+router.post("/admins", authenticate, superAdminOnly, async (req, res) => {
+  try {
+    const { name, employeeId, email, password } = req.body || {};
+
+    if (
+      typeof name !== "string" || !name.trim() ||
+      typeof employeeId !== "string" || !employeeId.trim() ||
+      typeof email !== "string" || !email.trim() ||
+      typeof password !== "string" || password.length < 6 || password.length > 128
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, Admin ID, email, and password (minimum 6 characters) are required",
+      });
+    }
+
+    const normalizedId = employeeId.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      $or: [
+        { employeeId: normalizedId },
+        { email: normalizedEmail },
+      ],
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "Admin ID or email already exists",
+      });
+    }
+
+    const admin = await User.create({
+      name: name.trim(),
+      employeeId: normalizedId,
+      email: normalizedEmail,
+      password: await bcrypt.hash(password, 12),
+      role: "admin",
+      isActive: true,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "New admin account created successfully",
+      admin: {
+        _id: admin._id,
+        name: admin.name,
+        employeeId: admin.employeeId,
+        email: admin.email,
+        role: admin.role,
+        isActive: admin.isActive,
+        createdAt: admin.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("CREATE ADMIN ERROR:", error);
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Admin ID or email already exists",
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create admin account",
+    });
+  }
+});
+
+router.put("/admin/profile", authenticate, branchManagerOnly, async (req, res) => {
+  try {
+    const {
+      currentPassword,
+      name,
+      employeeId,
+      email,
+      newPassword,
+    } = req.body || {};
+
+    if (typeof currentPassword !== "string" || !currentPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password is required to update account details",
+      });
+    }
+
+    if (
+      typeof name !== "string" || !name.trim() ||
+      typeof employeeId !== "string" || !employeeId.trim() ||
+      typeof email !== "string" || !email.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, Admin ID, and email are required",
+      });
+    }
+
+    if (newPassword !== undefined && newPassword !== "") {
+      if (typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 128) {
+        return res.status(400).json({
+          success: false,
+          message: "New password must be between 6 and 128 characters",
+        });
+      }
+    }
+
+    const user = await User.findById(req.user._id).select("+password");
+    if (!user || !user.password) {
+      return res.status(404).json({
+        success: false,
+        message: "Account not found",
+      });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect",
+      });
+    }
+
+    const normalizedId = employeeId.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const duplicate = await User.findOne({
+      _id: { $ne: user._id },
+      $or: [
+        { employeeId: normalizedId },
+        { email: normalizedEmail },
+      ],
+    });
+
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: "This ID or email is already in use by another account",
+      });
+    }
+
+    user.name = name.trim();
+    user.employeeId = normalizedId;
+    user.email = normalizedEmail;
+    if (newPassword) {
+      user.password = await bcrypt.hash(newPassword, 12);
+    }
+
+    await user.save();
+
+    const token = jwt.sign(
+      {
+        id: user._id.toString(),
+        role: user.role,
+        branchId: user.branchId || null,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin ID and credentials updated successfully",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        employeeId: user.employeeId,
+        email: user.email,
+        role: user.role,
+        branchId: user.branchId || null,
+      },
+    });
+  } catch (error) {
+    console.error("ADMIN PROFILE UPDATE ERROR:", error);
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "This ID or email is already in use",
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update admin credentials",
+    });
+  }
+});
+
+router.delete("/admins/:id", authenticate, superAdminOnly, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid admin ID",
+      });
+    }
+
+    if (String(req.params.id) === String(req.user._id)) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot delete your currently logged-in admin account",
+      });
+    }
+
+    const target = await User.findOne({ _id: req.params.id, role: "admin" });
+    if (!target) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin account not found",
+      });
+    }
+
+    const totalAdmins = await User.countDocuments({ role: "admin", isActive: true });
+    if (totalAdmins <= 1) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one active admin account must remain",
+      });
+    }
+
+    await User.deleteOne({ _id: target._id });
+
+    return res.status(200).json({
+      success: true,
+      message: `Admin account "${target.employeeId}" removed`,
+    });
+  } catch (error) {
+    console.error("DELETE ADMIN ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove admin account",
+    });
+  }
+});
+
+
 // ==================== BRANCH-BASED EMPLOYEE REGISTRATION ====================
 
 router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
@@ -393,11 +676,11 @@ router.post("/register", authenticate, branchManagerOnly, async (req, res) => {
       typeof name !== "string" || !name.trim() ||
       typeof employeeId !== "string" || !employeeId.trim() ||
       typeof email !== "string" || !email.trim() ||
-      typeof password !== "string" || password.length < 12
+      typeof password !== "string" || password.length < 6
     ) {
       return res.status(400).json({
         success: false,
-        message: "Name, Employee ID, email and password (minimum 12 characters) are required",
+        message: "Name, Employee ID, email and password (minimum 6 characters) are required",
       });
     }
 
