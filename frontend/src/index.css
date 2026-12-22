@@ -1,8 +1,5 @@
-@import "tailwindcss";
 
-:root {
-  color-scheme: dark;
-}
+@import "tailwindcss";
 
 * {
   box-sizing: border-box;
@@ -12,7 +9,6 @@ html {
   width: 100%;
   min-width: 320px;
   overflow-x: clip;
-  background-color: #040b1a;
 }
 
 body {
@@ -22,37 +18,18 @@ body {
   font-family: Inter, "Segoe UI", sans-serif;
   background: linear-gradient(
     135deg,
-    #040b1a 0%,
-    #07142e 50%,
-    #050f24 100%
+    #eaf2ff 0%,
+    #e9e7ff 50%,
+    #f3e8ff 100%
   );
   background-attachment: fixed;
-  color: #e2e8f0;
+  color: #0f172a;
 }
 
 #root {
   min-height: 100vh;
   width: 100%;
   min-width: 320px;
-}
-
-/* Custom dark navy scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #061024;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #1b3664;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #285194;
 }
 
 /* Mobile responsive fixes */
